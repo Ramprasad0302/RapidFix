@@ -95,6 +95,7 @@ export const ROUTES: RouteDoc[] = [
   }),
   R('get', '/customer/bookings/{id}', 'Customer', 'Booking detail with timeline, technician, live location, charges, payment and review', 'customer'),
   R('post', '/customer/bookings/{id}/cancel', 'Customer', 'Cancel (allowed until the technician arrives)', 'customer', { body: obj({ reason: str }, []) }),
+  R('post', '/customer/bookings/{id}/warranty', 'Customer', 'Free repair within the warranty days, by the same technician', 'customer', { body: obj({ description: str, photos: { type: 'array', items: str } }, ['description']) }),
   R('post', '/customer/bookings/{id}/reschedule', 'Customer', 'Reschedule before the technician starts travelling', 'customer'),
   R('post', '/customer/bookings/{id}/payment/razorpay-order', 'Payments', 'Create a Razorpay order for the amount due (at booking for "pay online", or the balance after the job)', 'customer'),
   R('post', '/customer/bookings/{id}/payment/upi-link', 'Payments', 'Razorpay payment link for the amount due, opened in the phone browser to pay with PhonePe / Google Pay / any UPI app', 'customer'),
@@ -144,8 +145,13 @@ export const ROUTES: RouteDoc[] = [
   R('get', '/technician/jobs', 'Technician', 'My jobs by tab', 'technician', { query: ['tab'] }),
   R('get', '/technician/jobs/{id}', 'Technician', 'Job detail', 'technician'),
   ...(['accept', 'reject', 'en-route', 'arrived', 'start', 'complete'] as const).map((a) =>
-    R('post', `/technician/jobs/{id}/${a}`, 'Technician', `Job action: ${a} (state machine enforced)`, 'technician', { body: obj({ reason: str }, []) }),
+    R('post', `/technician/jobs/{id}/${a}`, 'Technician', `Job action: ${a} (state machine enforced; start needs the customer's code, complete needs work photos)`, 'technician', { body: obj({ reason: str, code: str, photos: { type: 'array', items: str } }, []) }),
   ),
+  R('post', '/technician/jobs/{id}/start-code', 'Technician', 'Send the customer a 4-digit code needed to start the work', 'technician'),
+  R('get', '/technician/deposit', 'Technician', 'Security deposit status and ledger', 'technician'),
+  R('post', '/technician/deposit/order', 'Technician', 'Razorpay order for the security deposit due', 'technician'),
+  R('post', '/technician/deposit/verify', 'Technician', 'Verify a Razorpay deposit payment', 'technician', { body: obj({ razorpay_order_id: str, razorpay_payment_id: str, razorpay_signature: str }) }),
+  R('post', '/technician/deposit/sync', 'Technician', 'Re-check a deposit order with Razorpay', 'technician', { body: obj({ orderId: str }) }),
   R('put', '/technician/jobs/{id}/notes', 'Technician', 'Save private job notes', 'technician', { body: obj({ notes: str }) }),
   R('post', '/technician/jobs/{id}/additional-charges', 'Technician', 'Request approval for extra work', 'technician', { body: obj({ title: str, description: str, amount: paise }, ['title', 'amount']) }),
   R('post', '/technician/jobs/{id}/spare-parts', 'Technician', 'Add a spare part bought for the job (quantity × unit price, optional bill photo); added to the bill, no commission', 'technician', { body: obj({ name: str, quantity: { type: 'integer' }, unitPrice: paise, billPhotoUrl: str }, ['name', 'quantity', 'unitPrice']) }),
@@ -167,8 +173,6 @@ export const ROUTES: RouteDoc[] = [
 
   // Admin
   R('get', '/admin/dashboard', 'Admin', 'KPIs and charts', 'staff:dashboard:view', { query: ['range'] }),
-  R('get', '/admin/launch', 'Admin · Platform', 'Launch event mode (opening screen) — Super Admin', 'staff:*'),
-  R('put', '/admin/launch', 'Admin · Platform', 'Switch the launch opening screen on/off for every visitor — Super Admin', 'staff:*', { body: obj({ enabled: { type: 'boolean' }, headline: str, subline: str }, ['enabled']) }),
   R('get', '/admin/users', 'Admin · Users', 'All users with roles', 'staff:users:manage', { query: ['q', 'role', 'page', 'pageSize'] }),
   R('patch', '/admin/users/{id}/role', 'Admin · Users', 'Change role (staff roles need Super Admin)', 'staff:users:manage', { body: obj({ role: str }) }),
   R('post', '/admin/users/{id}/status', 'Admin · Users', 'Suspend / block / reactivate (permission follows the target: customers → support, technicians → operations, staff → super admin)', 'staff:*', {
@@ -186,6 +190,10 @@ export const ROUTES: RouteDoc[] = [
   R('get', '/admin/technicians', 'Admin · People', 'Technicians', 'staff:technicians:manage', { query: ['q', 'verification', 'online', 'categoryId', 'page', 'pageSize'] }),
   R('get', '/admin/technicians/live', 'Admin · People', 'Online technicians with last location', 'staff:technicians:manage'),
   R('get', '/admin/technicians/{id}', 'Admin · People', 'Technician detail', 'staff:technicians:manage'),
+  R('get', '/admin/deposit', 'Admin · People', 'Technician security deposit setting', 'staff:technicians:manage'),
+  R('put', '/admin/deposit', 'Admin · People', 'Turn the security deposit on/off and set the amount', 'staff:settings:manage', { body: obj({ enabled: bool, amountRupees: { type: 'integer' } }, []) }),
+  R('get', '/admin/technicians/{id}/deposit', 'Admin · People', "A technician's deposit and ledger", 'staff:technicians:manage'),
+  R('post', '/admin/technicians/{id}/deposit', 'Admin · People', 'Record a deposit paid in cash, or a refund', 'staff:technicians:manage', { body: obj({ type: { enum: ['PAYMENT', 'REFUND'] }, amount: paise, note: str }) }),
   R('post', '/admin/technicians/{id}/verification', 'Admin · People', 'Verify / reject / suspend a partner', 'staff:technicians:manage', { body: obj({ status: str, reason: str }, ['status']) }),
   R('put', '/admin/technicians/{id}/skills', 'Admin · People', 'Set skills', 'staff:technicians:manage', { body: obj({ categoryIds: { type: 'array', items: str } }) }),
   R('post', '/admin/technicians/{id}/aadhaar', 'Admin · People', 'Full Aadhaar number given at sign-up (every view is audited)', 'staff:technicians:manage'),

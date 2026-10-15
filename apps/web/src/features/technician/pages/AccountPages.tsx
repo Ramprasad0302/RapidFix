@@ -3,7 +3,9 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useNavigate } from 'react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Check, CircleCheck, CircleX, Clock3, FileUp, Landmark, Play, ShieldCheck, Star, Trash2, TrendingUp } from 'lucide-react';
-import type { TechnicianDetailsDto, TechnicianDocumentDto, TechnicianServicesDto } from '@fixora/shared-types';
+import type { DepositTransactionDto, TechnicianDetailsDto, TechnicianDocumentDto, TechnicianServicesDto } from '@fixora/shared-types';
+import { formatINR } from '@fixora/shared-utils';
+import { payWithRazorpay } from '../../../lib/razorpay';
 import { Alert, Button, TextField, cx } from '@fixora/ui';
 import { PageHeader } from '../../../components/PageHeader';
 import { CenteredSpinner, EmptyState, ErrorState } from '../../../components/States';
@@ -500,5 +502,102 @@ export function ServicesPage() {
         </>
       )}
     </Shell>
+  );
+}
+
+// ─── Security deposit ────────────────────────────────────────────────────
+
+const DEPOSIT_TXN_LABEL: Record<DepositTransactionDto['type'], string> = { PAYMENT: 'Paid', DEDUCTION: 'Deducted', REFUND: 'Returned', ADJUSTMENT: 'Adjustment' };
+
+/** Refundable security deposit: pay it (Razorpay) to go online; see deductions for missed warranty repairs. */
+export function DepositPage() {
+  const qc = useQueryClient();
+  const navigate = useNavigate();
+  // During sign-up: continue to documents after paying.
+  const next = new URLSearchParams(window.location.search).get('next')?.startsWith('/technician/') ? new URLSearchParams(window.location.search).get('next')! : '/technician';
+  const status = useQuery({ queryKey: ['tech', 'deposit'], queryFn: technicianApi.deposit });
+  const pay = useMutation({
+    mutationFn: async () => {
+      const order = await technicianApi.depositOrder();
+      try {
+        return await technicianApi.depositVerify(await payWithRazorpay(order));
+      } catch (e) {
+        // Closed the sheet after paying, or the app lost the answer: ask Razorpay directly.
+        const s = await technicianApi.depositSync(order.orderId).catch(() => null);
+        if (s && s.due === 0) return s;
+        throw e;
+      }
+    },
+    onSuccess: (s) => {
+      qc.setQueryData(['tech', 'deposit'], s);
+      void qc.invalidateQueries({ queryKey: ['tech'] });
+      toast(s.due === 0 ? 'Deposit paid — you can go online now' : 'Payment received');
+      if (s.due === 0) navigate(next, { replace: true });
+    },
+  });
+  const s = status.data;
+  return (
+    <MobileShell>
+      <PageHeader title={next === '/technician' ? 'Security Deposit' : 'Step 2 · Security Deposit'} backTo="/technician" />
+      <main className="flex flex-col gap-4 px-4 pb-10">
+        {status.isPending && <CenteredSpinner />}
+        {status.isError && !s && <ErrorState error={status.error} onRetry={() => void status.refetch()} />}
+        {s && (
+          <>
+            <section className="rounded-2xl bg-fixora-blue p-4 text-white">
+              <p className="text-sm opacity-90">Deposit held by RapidFix</p>
+              <p className="mt-1 text-3xl font-bold">{formatINR(s.balance)}</p>
+              {s.enabled && <p className="mt-1 text-sm opacity-90">Required: {formatINR(s.required)}</p>}
+            </section>
+            <p className="flex items-start gap-2 rounded-xl bg-fixora-blue-soft px-3.5 py-3 text-sm text-slate-700">
+              <ShieldCheck className="mt-0.5 size-4.5 shrink-0 text-fixora-blue" aria-hidden />
+              <span>
+                The deposit is refundable. Every job has a 10-day warranty: if the customer's problem comes back, the repair comes to you first. If you don't finish it within 24
+                hours, another technician does it and is paid from your deposit.
+              </span>
+            </p>
+            {s.due > 0 ? (
+              <>
+                <Alert tone="info">Pay {formatINR(s.due)} to go online and get jobs.</Alert>
+                {s.onlinePayments ? (
+                  <Button size="lg" fullWidth loading={pay.isPending} onClick={() => pay.mutate()}>
+                    Pay {formatINR(s.due)} now
+                  </Button>
+                ) : (
+                  <Alert>Online payment isn't available right now. Please pay at the RapidFix office.</Alert>
+                )}
+                {pay.isError && <Alert>{pay.error.message}</Alert>}
+              </>
+            ) : (
+              s.enabled && (
+                <p className="flex items-center gap-2 rounded-xl bg-success-soft px-3.5 py-3 text-sm font-medium text-success">
+                  <CircleCheck className="size-4.5 shrink-0" aria-hidden /> Your deposit is fully paid.
+                </p>
+              )
+            )}
+            {s.transactions.length > 0 && (
+              <section>
+                <h2 className="mb-2 text-lg font-semibold text-slate-900">History</h2>
+                <ul className="divide-y divide-slate-100 rounded-2xl border border-slate-100">
+                  {s.transactions.map((t) => (
+                    <li key={t.id} className="flex items-start justify-between gap-3 px-3.5 py-3 text-sm">
+                      <span className="min-w-0">
+                        <span className="block font-medium text-slate-900">{DEPOSIT_TXN_LABEL[t.type]}</span>
+                        <span className="block text-slate-500">{t.description}</span>
+                        <span className="block text-xs text-slate-400">{formatDate(t.createdAt)}</span>
+                      </span>
+                      <span className={cx('shrink-0 font-semibold', t.amount < 0 ? 'text-danger' : 'text-success')}>
+                        {t.amount < 0 ? '−' : '+'}
+                        {formatINR(Math.abs(t.amount))}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            )}
+          </>
+        )}
+      </main>
+    </MobileShell>
   );
 }

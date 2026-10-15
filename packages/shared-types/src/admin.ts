@@ -1,5 +1,6 @@
 import type {
   AdditionalChargeDto,
+  BookingWarrantyDto,
   SparePartDto,
   AddressSnapshot,
   ComplaintDto,
@@ -61,6 +62,10 @@ export interface AdminBookingDetailDto extends AdminBookingRowDto {
   review: { rating: number; comment: string | null } | null;
   timeline: TimelineStepDto[];
   cancellationReason: string | null;
+  completionPhotos: string[];
+  warranty: BookingWarrantyDto | null;
+  /** Free repairs raised against this booking. */
+  warrantyClaims: { id: string; code: string; status: BookingStatus; reassigned: boolean; penalty: number | null; createdAt: string }[];
   canCancel: boolean;
   canAssign: boolean;
   canResolveDispute: boolean;

@@ -159,3 +159,34 @@ export async function aadhaarPhoto(token: string) {
   const res = await request().post(`${API}/uploads?private=1`).set(bearer(token)).attach('file', ID_PHOTO, 'aadhaar.png');
   return [{ type: 'AADHAAR' as const, fileUrl: res.body.data.path as string }];
 }
+
+/** A valid-looking upload path (only the format is checked). */
+export const fakeUpload = (n = 1) => `/uploads/2026/10/00000000-0000-4000-8000-${String(n).padStart(12, '0')}.jpg`;
+
+/**
+ * A technician job action as the app does it: "start" first sends the customer
+ * the start code and enters it; "complete" uploads a photo of the finished work.
+ * Awaitable, with supertest-style `.expect(status)`.
+ */
+export function jobAction(bookingId: string, action: string, token: string, extra: Record<string, unknown> = {}) {
+  const run = async () => {
+    const body: Record<string, unknown> = { ...extra };
+    if (action === 'start' && body.code === undefined) {
+      const b = await prisma.booking.findUnique({ where: { id: bookingId }, select: { status: true } });
+      if (b?.status === 'TECHNICIAN_ARRIVED') {
+        await request().post(`${API}/technician/jobs/${bookingId}/start-code`).set(bearer(token)).send({}).expect(200);
+        body.code = (await prisma.booking.findUniqueOrThrow({ where: { id: bookingId }, select: { startCode: true } })).startCode;
+      }
+    }
+    if (action === 'complete' && body.photos === undefined) body.photos = [fakeUpload()];
+    return request().post(`${API}/technician/jobs/${bookingId}/${action}`).set(bearer(token)).send(body);
+  };
+  const p = run();
+  return Object.assign(p, {
+    expect: (status: number) =>
+      p.then((r) => {
+        if (r.status !== status) throw new Error(`${action}: expected ${status}, got ${r.status} ${JSON.stringify(r.body)}`);
+        return r;
+      }),
+  });
+}

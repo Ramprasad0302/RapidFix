@@ -216,6 +216,47 @@ export interface BookingDetailDto extends BookingListItemDto {
   amountDue: number;
   /** To pay now, before the booking goes to technicians (the advance or the full bill); 0 once paid. */
   payNow: number;
+  /** 4-digit code the technician asks for to start the work (shown only while they're at the door). */
+  startCode: string | null;
+  /** Photos of the finished work the technician uploaded. */
+  completionPhotos: string[];
+  /** This is a free warranty repair of an earlier booking. */
+  warranty: BookingWarrantyDto | null;
+  /** Free repair can still be requested until this time (null when not eligible). */
+  warrantyUntil: string | null;
+  /** An open warranty repair of this booking. */
+  warrantyClaimId: string | null;
+}
+
+export interface BookingWarrantyDto {
+  /** The original booking that is being repaired again. */
+  originalBookingId: string;
+  originalCode: string;
+  /** The original technician must finish it by then, or it goes to someone else. */
+  deadline: string | null;
+  /** Moved to another technician (original one missed the deadline / declined). */
+  reassigned: boolean;
+}
+
+export interface DepositTransactionDto {
+  id: string;
+  type: 'PAYMENT' | 'DEDUCTION' | 'REFUND' | 'ADJUSTMENT';
+  /** Paise, signed (+ paid in, − taken out). */
+  amount: number;
+  balanceAfter: number;
+  description: string;
+  createdAt: string;
+}
+
+export interface DepositStatusDto {
+  enabled: boolean;
+  /** Paise. */
+  required: number;
+  balance: number;
+  /** Still to pay before going online (paise). */
+  due: number;
+  onlinePayments: boolean;
+  transactions: DepositTransactionDto[];
 }
 
 export interface CustomerBookingStatsDto {
@@ -292,6 +333,10 @@ export interface TechnicianJobDetailDto extends TechnicianJobDto {
   amountDue: number;
   /** The technician can show a Razorpay QR / send a payment link. */
   onlinePaymentAvailable: boolean;
+  /** A start code was sent to the customer (ask them for it). */
+  startCodeSent: boolean;
+  completionPhotos: string[];
+  warranty: BookingWarrantyDto | null;
 }
 
 export interface TechnicianProfileSummary {
@@ -306,6 +351,8 @@ export interface TechnicianProfileSummary {
   ratingCount: number;
   experienceYears: number;
   skills: CategoryRef[];
+  /** Security deposit still to pay before going online (paise; 0 = nothing due). */
+  depositDue: number;
 }
 
 export interface TechnicianDashboardDto {
@@ -354,6 +401,8 @@ export interface TechnicianRequestDto {
   offeredAt: string;
   expiresAt: string;
   isManual: boolean;
+  /** Free warranty repair of the technician's own earlier job. */
+  isWarranty: boolean;
 }
 
 // ─── Dispatch ────────────────────────────────────────────────────────────

@@ -6,7 +6,7 @@ import { expireUnpaidBookings, syncOpenOrders, UNPAID_BOOKING_TTL_MS } from '../
 import { cancelUnassignedBookings } from '../src/services/autoCancel.service';
 import { clearSettingsCache } from '../src/services/settings.service';
 import { signAccessToken } from '../src/services/token.service';
-import { API, bearer, otpLogin, request, resetDb, sampleAddress, seedCatalog } from './helpers';
+import { API, bearer, otpLogin, request, resetDb, sampleAddress, seedCatalog, jobAction } from './helpers';
 
 /** Automatic payments: pay online at booking, QR/link collection at the door, refunds, expiry. */
 
@@ -69,7 +69,7 @@ afterAll(() => prisma.$disconnect());
 const book = (paymentMethod: 'CASH' | 'RAZORPAY') =>
   request().post(`${API}/customer/bookings`).set(bearer(customer.token)).send({ serviceId, scheduleType: 'NOW', address: sampleAddress, paymentMethod }).expect(201).then((r) => r.body.data);
 const booking = (id: string) => request().get(`${API}/customer/bookings/${id}`).set(bearer(customer.token)).expect(200).then((r) => r.body.data);
-const tAct = (id: string, action: string) => request().post(`${API}/technician/jobs/${id}/${action}`).set(bearer(tech.token)).send({}).expect(200);
+const tAct = (id: string, action: string) => jobAction(id, action, tech.token).expect(200);
 const job = (id: string) => request().get(`${API}/technician/jobs/${id}`).set(bearer(tech.token)).expect(200).then((r) => r.body.data);
 const wallet = () => request().get(`${API}/technician/wallet`).set(bearer(tech.token)).expect(200).then((r) => r.body.data);
 

@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { BadgeCheck, CalendarDays, CircleX, Headset, Info, MapPin, MessageSquareText, Phone, Star, Truck, Wrench } from 'lucide-react';
+import { BadgeCheck, CalendarDays, CircleX, Headset, Info, KeyRound, MapPin, MessageSquareText, Phone, ShieldCheck, Star, Truck, Wrench } from 'lucide-react';
 import type { BookingDetailDto } from '@fixora/shared-types';
 import { formatINR } from '@fixora/shared-utils';
 import { Alert, Button, cx } from '@fixora/ui';
@@ -14,7 +14,9 @@ import { CenteredSpinner, ErrorState } from '../../../components/States';
 import { StatusBadge } from '../../../components/StatusBadge';
 import { TrackingMap } from '../../../components/TrackingMap';
 import { mediaUrl } from '../../../lib/api';
-import { customerApi } from '../../../lib/endpoints';
+import { PhotoPicker, PhotoStrip } from '../../../components/PhotoPicker';
+import { compressImage } from '../../../lib/imageCompress';
+import { customerApi, uploadApi } from '../../../lib/endpoints';
 import { addressLines, formatSchedule } from '../../../lib/format';
 import { useBookingRoom } from '../../../lib/socket';
 import { toast } from '../../../store/toast';
@@ -32,7 +34,11 @@ export function BookingDetailsPage() {
     queryFn: () => customerApi.booking(id),
     // Live updates arrive over Socket.IO; this slow poll only covers dropped connections.
     refetchInterval: (q) =>
-      q.state.data && ['PAYMENT_COMPLETED', 'CUSTOMER_CANCELLED', 'ADMIN_CANCELLED', 'REFUNDED'].includes(q.state.data.status) ? false : 60_000,
+      q.state.data && ['PAYMENT_COMPLETED', 'CUSTOMER_CANCELLED', 'ADMIN_CANCELLED', 'REFUNDED'].includes(q.state.data.status)
+        ? false
+        : q.state.data?.status === 'TECHNICIAN_ARRIVED' && !q.state.data.startCode
+          ? 10_000 // at the door: the start code should appear quickly
+          : 60_000,
   });
 
   return (
@@ -103,6 +109,30 @@ function Details({ b }: { b: BookingDetailDto }) {
         <div className="order-3 empty:hidden">
           <StatusBanner b={b} />
         </div>
+        <div className="order-3 empty:hidden">
+          {b.startCode && (
+            <section className="rounded-2xl border-2 border-fixora-blue bg-fixora-blue-soft p-4 text-center">
+              <p className="flex items-center justify-center gap-1.5 text-sm font-medium text-slate-700">
+                <KeyRound className="size-4.5 text-fixora-blue" aria-hidden /> Start code
+              </p>
+              <p className="mt-1 font-mono text-4xl font-bold tracking-[0.4em] text-slate-900">{b.startCode}</p>
+              <p className="mt-1 text-sm text-slate-600">Share this with {t?.name ?? 'your technician'} only when they are at your place.</p>
+            </section>
+          )}
+          {b.warranty && (
+            <p className="flex items-start gap-2 rounded-xl bg-success-soft px-3.5 py-3 text-sm text-slate-800">
+              <ShieldCheck className="mt-0.5 size-4.5 shrink-0 text-success" aria-hidden />
+              <span>
+                <b>Free warranty repair</b> of{' '}
+                <Link to={`/bookings/${b.warranty.originalBookingId}`} className="font-semibold text-fixora-blue">
+                  {b.warranty.originalCode}
+                </Link>
+                . No charge.
+                {b.warranty.reassigned ? ' Another technician is handling it.' : b.warranty.deadline ? ` Your technician will repair it by ${new Date(b.warranty.deadline).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })}.` : ''}
+              </span>
+            </p>
+          )}
+        </div>
         <div className="order-8 empty:hidden">
           {(enRoute || b.status === 'TECHNICIAN_ARRIVED') && t && b.address.latitude != null && b.address.longitude != null && (
             <TrackingMap from={t.location} to={{ lat: b.address.latitude, lng: b.address.longitude }} etaMinutes={t.etaMinutes} distanceKm={t.distanceKm} />
@@ -139,6 +169,13 @@ function Details({ b }: { b: BookingDetailDto }) {
               </div>
             )}
           </section>
+          {b.completionPhotos.length > 0 && (
+            <section className="mt-5">
+              <h3 className="mb-2 text-lg font-semibold text-slate-900">Photos of the finished work</h3>
+              <PhotoStrip photos={b.completionPhotos} alt="Finished work" />
+            </section>
+          )}
+          <WarrantySection b={b} />
         </div>
       </div>
       <div className="contents lg:sticky lg:top-24 lg:flex lg:flex-col lg:gap-5 lg:rounded-2xl lg:border lg:border-slate-100 lg:bg-white lg:p-5 lg:shadow-card">
@@ -315,6 +352,87 @@ function ContactButton({ href, icon, label, onClick }: { href?: string; icon: Re
       )}
       {label}
     </span>
+  );
+}
+
+/** 10-day warranty: the same problem is back → free repair by the same technician. */
+function WarrantySection({ b }: { b: BookingDetailDto }) {
+  const [open, setOpen] = useState(false);
+  if (b.warrantyClaimId) {
+    return (
+      <Link to={`/bookings/${b.warrantyClaimId}`} className="mt-5 flex items-center gap-3 rounded-2xl border border-success/30 bg-success-soft px-4 py-3 text-sm text-slate-800">
+        <ShieldCheck className="size-5 shrink-0 text-success" aria-hidden />
+        <span className="flex-1">
+          <b>Free repair requested.</b> Track it here.
+        </span>
+      </Link>
+    );
+  }
+  if (!b.warrantyUntil) return null;
+  return (
+    <section className="mt-5 rounded-2xl border border-slate-100 p-4 shadow-card">
+      <p className="flex items-center gap-2 font-semibold text-slate-900">
+        <ShieldCheck className="size-5 text-success" aria-hidden /> 10-day service warranty
+      </p>
+      <p className="mt-1 text-sm text-slate-600">
+        Same problem again? Get a free repair by the same technician until {new Date(b.warrantyUntil).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })}.
+      </p>
+      <Button variant="outline" fullWidth className="mt-3" onClick={() => setOpen(true)}>
+        Request free repair
+      </Button>
+      <WarrantyDialog b={b} open={open} onClose={() => setOpen(false)} />
+    </section>
+  );
+}
+
+function WarrantyDialog({ b, open, onClose }: { b: BookingDetailDto; open: boolean; onClose(): void }) {
+  const qc = useQueryClient();
+  const navigate = useNavigate();
+  const [text, setText] = useState('');
+  const [files, setFiles] = useState<File[]>([]);
+  const raise = useMutation({
+    mutationFn: async () => {
+      const photos: string[] = [];
+      for (const f of files) photos.push((await uploadApi.upload(await compressImage(f), 'image')).path);
+      return customerApi.warranty(b.id, { description: text.trim(), photos });
+    },
+    onSuccess: (claim) => {
+      void qc.invalidateQueries({ queryKey: ['customer'] });
+      toast('Free repair requested — your technician has been notified');
+      onClose();
+      navigate(`/bookings/${claim.id}`);
+    },
+  });
+  return (
+    <Dialog
+      open={open}
+      onClose={onClose}
+      title="Request free repair"
+      footer={
+        <Button size="lg" fullWidth disabled={text.trim().length < 3} loading={raise.isPending} onClick={() => raise.mutate()}>
+          Send request
+        </Button>
+      }
+    >
+      <div className="flex flex-col gap-3">
+        <p className="text-[15px] text-slate-600">
+          {b.technician?.name ?? 'Your technician'} will come back to fix it within 24 hours, free of charge. If they can't, we'll send another technician.
+        </p>
+        <label className="text-sm font-medium text-slate-700" htmlFor="warranty-text">
+          What's the problem?
+        </label>
+        <textarea
+          id="warranty-text"
+          rows={3}
+          value={text}
+          onChange={(e) => setText(e.target.value.slice(0, 500))}
+          placeholder="e.g. AC stopped cooling again"
+          className="w-full resize-none rounded-xl border border-slate-200 p-3 text-[15px] outline-none focus:border-fixora-blue"
+        />
+        <PhotoPicker files={files} onChange={setFiles} max={3} label="Photo" />
+        {raise.isError && <Alert>{raise.error.message}</Alert>}
+      </div>
+    </Dialog>
   );
 }
 

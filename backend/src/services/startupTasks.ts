@@ -161,6 +161,46 @@ CREATE TABLE \`private_files\` (
 ) DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
 `;
 
+/** Same SQL as prisma/migrations/20261015120000_deposit_warranty. */
+const DEPOSIT_WARRANTY_SQL = `-- Security deposit, 10-day warranty repairs, start code and completion photos.
+-- One column per statement so the start-up upgrade (applyIdempotent) can skip each one already present.
+ALTER TABLE \`bookings\` ADD COLUMN \`completionPhotos\` JSON NULL;
+ALTER TABLE \`bookings\` ADD COLUMN \`startCode\` VARCHAR(4) NULL;
+ALTER TABLE \`bookings\` ADD COLUMN \`startCodeAttempts\` INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE \`bookings\` ADD COLUMN \`warrantyDeadline\` DATETIME(3) NULL;
+ALTER TABLE \`bookings\` ADD COLUMN \`warrantyOfId\` CHAR(36) NULL;
+ALTER TABLE \`bookings\` ADD COLUMN \`warrantyPenalty\` INTEGER NULL;
+ALTER TABLE \`bookings\` ADD COLUMN \`warrantyReassigned\` BOOLEAN NOT NULL DEFAULT false;
+ALTER TABLE \`bookings\` ADD COLUMN \`warrantyTechnicianId\` CHAR(36) NULL;
+-- AlterTable
+ALTER TABLE \`technicians\` ADD COLUMN \`depositBalance\` INTEGER NOT NULL DEFAULT 0;
+-- CreateTable
+CREATE TABLE \`deposit_transactions\` (
+    \`id\` CHAR(36) NOT NULL,
+    \`technicianId\` CHAR(36) NOT NULL,
+    \`type\` VARCHAR(20) NOT NULL,
+    \`amount\` INTEGER NOT NULL,
+    \`balanceAfter\` INTEGER NOT NULL,
+    \`description\` VARCHAR(255) NOT NULL,
+    \`bookingId\` CHAR(36) NULL,
+    \`razorpayPaymentId\` VARCHAR(64) NULL,
+    \`idempotencyKey\` VARCHAR(128) NOT NULL,
+    \`createdById\` CHAR(36) NULL,
+    \`createdAt\` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+    UNIQUE INDEX \`deposit_transactions_idempotencyKey_key\`(\`idempotencyKey\`),
+    INDEX \`deposit_transactions_technicianId_createdAt_idx\`(\`technicianId\`, \`createdAt\`),
+    PRIMARY KEY (\`id\`)
+) DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+-- CreateIndex
+CREATE INDEX \`bookings_warrantyOfId_idx\` ON \`bookings\`(\`warrantyOfId\`);
+-- CreateIndex
+CREATE INDEX \`bookings_warrantyDeadline_idx\` ON \`bookings\`(\`warrantyDeadline\`);
+-- AddForeignKey
+ALTER TABLE \`bookings\` ADD CONSTRAINT \`bookings_warrantyOfId_fkey\` FOREIGN KEY (\`warrantyOfId\`) REFERENCES \`bookings\`(\`id\`) ON DELETE SET NULL ON UPDATE CASCADE;
+-- AddForeignKey
+ALTER TABLE \`deposit_transactions\` ADD CONSTRAINT \`deposit_transactions_technicianId_fkey\` FOREIGN KEY (\`technicianId\`) REFERENCES \`technicians\`(\`id\`) ON DELETE CASCADE ON UPDATE CASCADE;
+`;
+
 /** MySQL errors that mean "this part is already there": duplicate column / key / table / foreign key. */
 const ALREADY_APPLIED = new Set([1050, 1060, 1061, 1826, 1022]);
 
@@ -235,6 +275,7 @@ export async function runStartupTasks() {
     ['technician KYC columns', () => applyIdempotent(TECHNICIAN_KYC_SQL)],
     ['spare parts schema', () => applyIdempotent(SPARE_PARTS_SQL)],
     ['private files table', () => applyIdempotent(PRIVATE_FILES_SQL)],
+    ['deposit & warranty schema', () => applyIdempotent(DEPOSIT_WARRANTY_SQL)],
     ['home address is not a live position', clearNonGpsPositions],
     ['discontinued categories', removeDiscontinuedCategories],
     ['Technician Visit services', ensureVisitServices],
@@ -249,4 +290,4 @@ export async function runStartupTasks() {
 }
 
 /** For tests: the start-up SQL must match the migration files. */
-export const startupSql = { technicianServices: TECHNICIAN_SERVICES_TABLE, chatBlocks: CHAT_BLOCKS_TABLE, franchises: FRANCHISES_SQL, technicianKyc: TECHNICIAN_KYC_SQL, spareParts: SPARE_PARTS_SQL, privateFiles: PRIVATE_FILES_SQL };
+export const startupSql = { technicianServices: TECHNICIAN_SERVICES_TABLE, chatBlocks: CHAT_BLOCKS_TABLE, franchises: FRANCHISES_SQL, technicianKyc: TECHNICIAN_KYC_SQL, spareParts: SPARE_PARTS_SQL, privateFiles: PRIVATE_FILES_SQL, depositWarranty: DEPOSIT_WARRANTY_SQL };

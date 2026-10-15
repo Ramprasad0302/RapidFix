@@ -1,4 +1,4 @@
-import { Router, type RequestHandler } from 'express';
+import { Router } from 'express';
 import * as serviceArea from '../services/serviceArea.service';
 import { prisma } from '../config/prisma';
 import { recordAudit } from '../services/audit.service';
@@ -14,7 +14,7 @@ import * as platform from '../services/admin/platform';
 import { refundPayment } from '../services/payment.service';
 import * as scoped from '../services/franchiseScope';
 import * as franchises from '../services/franchise.service';
-import * as launch from '../services/launch.service';
+import * as deposit from '../services/deposit.service';
 import { EXPORT_KINDS, exportCsv } from '../services/exports.service';
 import { franchiseSchema } from '@fixora/shared-utils';
 import { AppError } from '../utils/AppError';
@@ -94,6 +94,35 @@ r.get('/technicians/:id', requirePermission(Permission.TECHNICIANS_MANAGE), asyn
   await scoped.assertTechnician(sc(res), id(req));
   ok(res, await people.technicianDetail(id(req)));
 });
+// ─── Technician security deposit ─────────────────────────────────────────
+
+/** On/off switch and amount (Technicians page). Everyone who manages technicians sees it; settings staff change it. */
+r.get('/deposit', requirePermission(Permission.TECHNICIANS_MANAGE), async (_req, res) => {
+  ok(res, await deposit.depositConfig());
+});
+r.put(
+  '/deposit',
+  requirePermission(Permission.SETTINGS_MANAGE),
+  validate(z.object({ enabled: z.boolean().optional(), amountRupees: z.number().int().min(100).max(100_000).optional() })),
+  async (req, res) => {
+    ok(res, await deposit.setDepositConfig(authOf(req), req.body, req.ip));
+  },
+);
+r.get('/technicians/:id/deposit', requirePermission(Permission.TECHNICIANS_MANAGE), async (req, res) => {
+  await scoped.assertTechnician(sc(res), id(req));
+  ok(res, await deposit.depositStatus(id(req)));
+});
+/** Deposit received in cash / bank transfer, or returned to a technician who is leaving. */
+r.post(
+  '/technicians/:id/deposit',
+  requirePermission(Permission.TECHNICIANS_MANAGE),
+  validate(z.object({ type: z.enum(['PAYMENT', 'REFUND']), amount: z.number().int().min(100).max(10_000_000), note: z.string().trim().min(2).max(200) })),
+  async (req, res) => {
+    await scoped.assertTechnician(sc(res), id(req));
+    ok(res, await deposit.adminDepositEntry(authOf(req), id(req), req.body, req.ip));
+  },
+);
+
 /** Full Aadhaar number (audited) — to compare with the uploaded card. */
 r.post('/technicians/:id/aadhaar', requirePermission(Permission.TECHNICIANS_MANAGE), async (req, res) => {
   await scoped.assertTechnician(sc(res), id(req));
@@ -263,16 +292,6 @@ r.get('/reports', requirePermission(Permission.REPORTS_VIEW), validate(z.object(
   ok(res, await platform.report(from, to, sc(res)));
 });
 
-/** Launch event mode (opening screen for every visitor) — Super Admin only. */
-const superAdminOnly: RequestHandler = (req, _res, next) =>
-  next(authOf(req).role === 'SUPER_ADMIN' ? undefined : AppError.forbidden('Only the Super Admin can change launch mode.', 'SUPER_ADMIN_ONLY'));
-r.get('/launch', superAdminOnly, async (_req, res) => ok(res, await launch.launchState()));
-r.put(
-  '/launch',
-  superAdminOnly,
-  validate(z.object({ enabled: z.boolean(), headline: z.string().trim().max(80).optional(), subline: z.string().trim().max(200).optional() })),
-  async (req, res) => ok(res, await launch.setLaunch(authOf(req), req.body, req.ip)),
-);
 r.get('/settings', requirePermission(Permission.SETTINGS_MANAGE), async (_req, res) => ok(res, await platform.getSettings()));
 
 // ─── Franchises (head office) and the franchise manager's own view ──────

@@ -10,6 +10,7 @@ import { technicianTitle } from './booking.service';
 import { transitionBooking } from './bookingState';
 import { emitToUser } from './realtime.service';
 import { dispatchSettings, type DispatchWeights } from './settings.service';
+import { depositConfig } from './deposit.service';
 
 /**
  * TechnicianAssignmentService — finds, ranks and offers jobs to technicians.
@@ -71,6 +72,10 @@ export function scoreCandidate(
  */
 export async function rankCandidates(booking: DispatchBooking, opts: { forAdmin?: boolean } = {}): Promise<RankedCandidate[]> {
   const settings = await dispatchSettings();
+  const deposit = await depositConfig();
+  const depositMin = deposit.enabled ? deposit.amountRupees * 100 : 0;
+  // Warranty repair taken off the original technician: never back to them.
+  const excluded = booking.warrantyOfId && booking.warrantyReassigned ? booking.warrantyTechnicianId : null;
   const techs = await prisma.technician.findMany({
     where: {
       verificationStatus: 'VERIFIED',
@@ -82,6 +87,8 @@ export async function rankCandidates(booking: DispatchBooking, opts: { forAdmin?
         OR: [{ services: { none: { service: { categoryId: booking.service.categoryId } } } }, { services: { some: { serviceId: booking.service.id } } }],
       }),
       ...(!opts.forAdmin && { isOnline: true }),
+      ...(!opts.forAdmin && depositMin > 0 && { depositBalance: { gte: depositMin } }),
+      ...(excluded && { id: { not: excluded } }),
       // A franchise booking goes to that franchise's technicians (and head-office technicians).
       ...(booking.franchiseId && { AND: [{ OR: [{ franchiseId: booking.franchiseId }, { franchiseId: null }] }] }),
     },
@@ -133,6 +140,8 @@ export async function rankCandidates(booking: DispatchBooking, opts: { forAdmin?
 
     const reason = !t.isOnline
       ? 'Offline'
+      : t.depositBalance < depositMin
+        ? 'Security deposit not paid'
       : !nearby
         ? distanceKm != null
           ? `Outside ${radiusKm} km radius`
@@ -201,7 +210,7 @@ async function offer(booking: DispatchBooking, c: RankedCandidate, opts: { manua
         userId: c.userId,
         type: 'NEW_JOB',
         title: 'New service request',
-        body: `${booking.service.name}${c.distanceKm != null ? ` · ${c.distanceKm} km away` : ''}. Respond within ${opts.seconds >= 120 ? `${Math.round(opts.seconds / 60)} minutes` : `${opts.seconds} seconds`}.`,
+        body: `${booking.service.name}${c.distanceKm != null ? ` · ${c.distanceKm} km away` : ''}. Respond within ${opts.seconds >= 7200 ? `${Math.round(opts.seconds / 3600)} hours` : opts.seconds >= 120 ? `${Math.round(opts.seconds / 60)} minutes` : `${opts.seconds} seconds`}.`,
         data: { bookingId: booking.id, expiresAt: expiresAt.toISOString() },
       },
     });
@@ -237,9 +246,48 @@ export type DispatchOutcome = 'offered' | 'no_candidates' | 'max_attempts' | 'sk
 
 /** Offer a SEARCHING booking to the best available technician. Safe to call repeatedly. */
 export async function dispatchBooking(bookingId: string): Promise<DispatchOutcome> {
-  const booking = await loadBooking(bookingId);
+  let booking = await loadBooking(bookingId);
   if (!booking || booking.status !== B.SEARCHING) return 'skipped';
   const settings = await dispatchSettings();
+
+  // Warranty repair: only the technician who did the original job, until the deadline.
+  if (booking.warrantyOfId && !booking.warrantyReassigned && booking.warrantyTechnicianId) {
+    const deadline = booking.warrantyDeadline?.getTime() ?? 0;
+    const offeredBefore = booking.assignments.some((a) => a.technicianId === booking!.warrantyTechnicianId);
+    if (deadline > Date.now() + 60_000 && !offeredBefore) {
+      const t = await prisma.technician.findUnique({
+        where: { id: booking.warrantyTechnicianId },
+        include: { user: { select: { id: true, name: true, avatarUrl: true, status: true } }, skills: { include: { category: true }, take: 1 } },
+      });
+      if (t && t.user.status === 'ACTIVE') {
+        const c: RankedCandidate = {
+          technicianId: t.id,
+          userId: t.user.id,
+          name: t.user.name ?? 'Technician',
+          avatarUrl: t.user.avatarUrl,
+          title: technicianTitle(t.skills),
+          isOnline: t.isOnline,
+          distanceKm: null,
+          ratingAvg: t.ratingAvg,
+          activeJobs: t.activeJobCount,
+          score: 1,
+          eligible: true,
+          reason: null,
+        };
+        try {
+          // They have until the deadline to accept (and finish).
+          await offer(booking, c, { manual: true, seconds: Math.floor((deadline - Date.now()) / 1000) });
+          return 'offered';
+        } catch (err) {
+          if (err instanceof AppError && err.code === 'STALE_BOOKING') return 'skipped';
+          throw err;
+        }
+      }
+    }
+    // Deadline passed, already asked, or the technician is gone: anyone else may take it.
+    await prisma.booking.update({ where: { id: booking.id }, data: { warrantyReassigned: true } });
+    booking = (await loadBooking(bookingId))!;
+  }
 
   const autoOffers = booking.assignments.filter((a) => !a.isManual).length;
   if (autoOffers >= settings.maxAttempts) {

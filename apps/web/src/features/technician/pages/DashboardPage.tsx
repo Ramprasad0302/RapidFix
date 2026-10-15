@@ -1,6 +1,6 @@
 import { Link } from 'react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { CalendarCheck2, CalendarDays, ChevronRight, CircleCheck, Clock, Headset, MapPinned, ToggleRight, WalletCards, Landmark } from 'lucide-react';
+import { CalendarCheck2, CalendarDays, ChevronRight, CircleCheck, Clock, Headset, MapPinned, ToggleRight, WalletCards, Landmark, ShieldCheck } from 'lucide-react';
 import type { TechnicianDashboardDto } from '@fixora/shared-types';
 import { formatINR } from '@fixora/shared-utils';
 import { Alert, cx } from '@fixora/ui';
@@ -63,6 +63,7 @@ function Dashboard({ d }: { d: TechnicianDashboardDto }) {
     onError: (e, _next, ctx) => {
       if (ctx?.prev) qc.setQueryData(['tech', 'dashboard'], ctx.prev);
       toast(e.message, 'error');
+      if ((e as { code?: string }).code === 'DEPOSIT_REQUIRED') void qc.invalidateQueries({ queryKey: ['tech', 'dashboard'] });
     },
   });
 
@@ -79,6 +80,16 @@ function Dashboard({ d }: { d: TechnicianDashboardDto }) {
         </Link>
         <Toggle label={p.isOnline ? 'Go offline' : 'Go online'} checked={p.isOnline} disabled={!verified || online.isPending} onChange={(v) => online.mutate(v)} />
       </section>
+
+      {p.depositDue > 0 && (
+        <Link to="/technician/deposit" className="flex items-center gap-3 rounded-2xl border border-warning/30 bg-warning-soft px-4 py-3 text-sm text-slate-800">
+          <ShieldCheck className="size-5 shrink-0 text-warning" aria-hidden />
+          <span className="flex-1">
+            <b>Pay your {formatINR(p.depositDue)} security deposit</b> to go online and get jobs.
+          </span>
+          <span className="font-semibold text-fixora-blue">Pay</span>
+        </Link>
+      )}
 
       <JobAlertsCard />
 

@@ -18,7 +18,7 @@ import { encryptField } from '../utils/crypto';
 import { toAuthUser, userInclude } from './auth.service';
 import { emitBookingEvent, emitToStaff } from './realtime.service';
 import { isOwnPrivatePath, isOwnUploadPath } from './storage.service';
-import { technicianOf, toProfileSummary } from './technician.service';
+import { profileSummary, technicianOf } from './technician.service';
 import { issueRefreshToken, revokeAllForUser, signAccessToken, type ClientMeta } from './token.service';
 
 const TOWN_SPEED_KMPH = 20;
@@ -134,7 +134,7 @@ export async function updateProfile(userId: string, p: ProfileInput) {
 export async function technicianDetails(userId: string) {
   const t = await prisma.technician.findUniqueOrThrow({ where: { userId }, include: { user: { select: { email: true, dateOfBirth: true } } } });
   return {
-    ...toProfileSummary(await technicianOf(userId)),
+    ...(await profileSummary(await technicianOf(userId))),
     email: t.user.email,
     dateOfBirth: t.user.dateOfBirth ? t.user.dateOfBirth.toISOString().slice(0, 10) : null,
     alternatePhone: t.alternatePhone,

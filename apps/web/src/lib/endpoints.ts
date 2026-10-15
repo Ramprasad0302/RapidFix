@@ -17,6 +17,7 @@ import type {
   BroadcastDto,
   ChatInfoDto,
   ComplaintDto,
+  DepositStatusDto,
   InvoiceDto,
   MessageDto,
   Paged,
@@ -78,14 +79,6 @@ import type { AddressInput, FranchiseFormInput } from '@fixora/shared-utils';
 import { unwrap } from '@fixora/web-core';
 import { api } from './api';
 
-/** Launch event opening screen (Super Admin switch). */
-export interface LaunchStateDto {
-  enabled: boolean;
-  headline: string;
-  subline: string;
-  id: string;
-}
-
 /** Every API call the app makes, typed end to end. */
 
 // ─── Auth ────────────────────────────────────────────────────────────────
@@ -118,7 +111,7 @@ export const catalogApi = {
 export const trustApi = {
   stats: () => unwrap<PublicStatsDto>(api.get('/stats/public')),
   reviews: () => unwrap<FeaturedReviewDto[]>(api.get('/reviews/featured')),
-  appConfig: () => unwrap<{ supportPhone: string; supportEmail: string; otpProvider: 'server' | 'firebase'; onlinePayments?: boolean; bookingAdvance?: number; assistant?: boolean; autoCancelMinutes?: number; launch?: LaunchStateDto }>(api.get('/app-config')),
+  appConfig: () => unwrap<{ supportPhone: string; supportEmail: string; otpProvider: 'server' | 'firebase'; onlinePayments?: boolean; bookingAdvance?: number; assistant?: boolean; autoCancelMinutes?: number }>(api.get('/app-config')),
 };
 
 // ─── Geocoding (server-side proxy) ───────────────────────────────────────
@@ -206,6 +199,8 @@ export const customerApi = {
   respondCharge: (id: string, chargeId: string, decision: 'approve' | 'reject') =>
     unwrap<BookingDetailDto>(api.post(`/customer/bookings/${id}/additional-charges/${chargeId}/${decision}`)),
   review: (id: string, body: { rating: number; comment?: string }) => unwrap<BookingDetailDto>(api.post(`/customer/bookings/${id}/review`, body)),
+  /** Free repair within the warranty days (goes to the same technician). Returns the new repair booking. */
+  warranty: (id: string, body: { description: string; photos: string[] }) => unwrap<BookingDetailDto>(api.post(`/customer/bookings/${id}/warranty`, body)),
 };
 
 // ─── Shared booking resources (customer, assigned technician, staff) ─────
@@ -319,8 +314,15 @@ export const technicianApi = {
     ),
   job: (id: string) => unwrap<TechnicianJobDetailDto>(api.get(`/technician/jobs/${id}`)),
   requests: () => unwrap<TechnicianRequestDto[]>(api.get('/technician/requests')),
-  act: (id: string, action: TechnicianJobAction, reason?: string, position?: { lat: number; lng: number }) =>
-    unwrap<TechnicianJobDetailDto | null>(api.post(`/technician/jobs/${id}/${ACTION_PATH[action]}`, { reason, ...position })),
+  act: (id: string, action: TechnicianJobAction, reason?: string, position?: { lat: number; lng: number }, extra?: { code?: string; photos?: string[] }) =>
+    unwrap<TechnicianJobDetailDto | null>(api.post(`/technician/jobs/${id}/${ACTION_PATH[action]}`, { reason, ...position, ...extra })),
+  /** At the door: text the customer the 4-digit start code. */
+  sendStartCode: (id: string) => unwrap<TechnicianJobDetailDto>(api.post(`/technician/jobs/${id}/start-code`)),
+  deposit: () => unwrap<DepositStatusDto>(api.get('/technician/deposit')),
+  depositOrder: () => unwrap<RazorpayOrderDto>(api.post('/technician/deposit/order')),
+  depositVerify: (body: { razorpay_order_id: string; razorpay_payment_id: string; razorpay_signature: string }) =>
+    unwrap<DepositStatusDto>(api.post('/technician/deposit/verify', body)),
+  depositSync: (orderId: string) => unwrap<DepositStatusDto>(api.post('/technician/deposit/sync', { orderId })),
   saveNotes: (id: string, notes: string) => unwrap<TechnicianJobDetailDto>(api.put(`/technician/jobs/${id}/notes`, { notes })),
   earnings: (month?: string) => unwrap<TechnicianEarningsDto>(api.get('/technician/earnings', { params: { month } })),
   details: () => unwrap<TechnicianDetailsDto>(api.get('/technician/profile/details')),
@@ -394,8 +396,11 @@ export const adminModulesApi = {
     unwrap<Paged<AdminTechnicianRowDto>>(api.get('/admin/technicians', { params })),
   liveTechnicians: () => unwrap<AdminTechnicianRowDto[]>(api.get('/admin/technicians/live')),
   technician: (id: string) => unwrap<AdminTechnicianDetailDto>(api.get(`/admin/technicians/${id}`)),
-  launch: () => unwrap<LaunchStateDto>(api.get('/admin/launch')),
-  setLaunch: (body: { enabled: boolean; headline?: string; subline?: string }) => unwrap<LaunchStateDto>(api.put('/admin/launch', body)),
+  depositConfig: () => unwrap<{ enabled: boolean; amountRupees: number }>(api.get('/admin/deposit')),
+  setDepositConfig: (body: { enabled?: boolean; amountRupees?: number }) => unwrap<{ enabled: boolean; amountRupees: number }>(api.put('/admin/deposit', body)),
+  technicianDeposit: (id: string) => unwrap<DepositStatusDto>(api.get(`/admin/technicians/${id}/deposit`)),
+  technicianDepositEntry: (id: string, body: { type: 'PAYMENT' | 'REFUND'; amount: number; note: string }) =>
+    unwrap<DepositStatusDto>(api.post(`/admin/technicians/${id}/deposit`, body)),
   revealTechnicianAadhaar: (id: string) => unwrap<{ aadhaar: string | null; bankAccount: string | null }>(api.post(`/admin/technicians/${id}/aadhaar`)),
   setVerification: (id: string, status: TechnicianVerificationStatus, reason?: string) =>
     unwrap<AdminTechnicianDetailDto>(api.post(`/admin/technicians/${id}/verification`, { status, reason })),

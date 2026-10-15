@@ -111,6 +111,7 @@ describe('Start-up catalogue upkeep', () => {
     expect(norm(migration('20261007040000_chat_blocks'))).toBe(norm(startupSql.chatBlocks));
     expect(norm(migration('20261007120000_franchises'))).toBe(norm(startupSql.franchises));
     expect(norm(migration('20261007150000_technician_kyc'))).toBe(norm(startupSql.technicianKyc));
+    expect(norm(migration('20261015120000_deposit_warranty'))).toBe(norm(startupSql.depositWarranty));
     expect(norm(migration('20261008090000_spare_parts'))).toBe(norm(startupSql.spareParts));
     expect(norm(migration('20261008140000_private_files'))).toBe(norm(startupSql.privateFiles));
   });
@@ -134,6 +135,14 @@ describe('Start-up catalogue upkeep', () => {
     );
     expect(Number(cols[0]!.n)).toBe(4);
     await expect(prisma.franchise.count()).resolves.toBe(0);
+  });
+
+  it('adds the deposit & warranty schema once, then skips it', async () => {
+    await prisma.$executeRawUnsafe('ALTER TABLE `bookings` DROP FOREIGN KEY `bookings_warrantyOfId_fkey`');
+    await prisma.$executeRawUnsafe('ALTER TABLE `bookings` DROP INDEX `bookings_warrantyOfId_idx`, DROP INDEX `bookings_warrantyDeadline_idx`, DROP COLUMN `warrantyOfId`, DROP COLUMN `warrantyDeadline`');
+    await prisma.$executeRawUnsafe('DROP TABLE `deposit_transactions`');
+    expect(await applyIdempotent(startupSql.depositWarranty)).toBe(7); // 2 columns, table, 2 indexes, 2 foreign keys
+    expect(await applyIdempotent(startupSql.depositWarranty)).toBe(0);
   });
 
   it('adds the technician KYC columns once, then skips them', async () => {

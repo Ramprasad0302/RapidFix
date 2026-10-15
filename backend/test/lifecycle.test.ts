@@ -3,7 +3,7 @@ import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { prisma } from '../src/config/prisma';
 import { dispatchBooking } from '../src/services/assignment.service';
 import { signAccessToken } from '../src/services/token.service';
-import { aadhaarPhoto, API, bearer, createStaff, otpLogin, partnerPayout, request, resetDb, sampleAddress, seedCatalog } from './helpers';
+import { aadhaarPhoto, API, bearer, createStaff, otpLogin, partnerPayout, request, resetDb, sampleAddress, seedCatalog, jobAction } from './helpers';
 
 let serviceId: string;
 let categoryId: string;
@@ -51,7 +51,7 @@ async function bookAndAssign() {
   return id;
 }
 
-const tAct = (id: string, action: string) => request().post(`${API}/technician/jobs/${id}/${action}`).set(bearer(tech.token)).send({});
+const tAct = (id: string, action: string) => jobAction(id, action, tech.token);
 const booking = (id: string) => request().get(`${API}/customer/bookings/${id}`).set(bearer(customer.token)).expect(200).then((r) => r.body.data);
 
 async function toServiceStarted(id: string) {

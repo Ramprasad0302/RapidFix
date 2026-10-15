@@ -8,8 +8,6 @@ import { requestCurrentPosition, useLocationStore } from '../store/location';
 import { LocationPicker } from '../features/customer/components/LocationPicker';
 import { Dialog } from './Dialog';
 import { NotificationAskDialog } from './NotificationAskDialog';
-import { usePopupsAllowed } from '../lib/popupHold';
-import { isPublicView } from '../lib/publicView';
 
 type State = 'granted' | 'denied' | 'prompt' | 'unsupported';
 const GEO_KEY = 'rapidfix.permissionsAsked';
@@ -107,9 +105,8 @@ export function PermissionsSheet({ location }: { location: 'customer' | 'technic
   const askGeo = needGeo && !geoDismissed;
   const askNotif = needNotif && !notifDismissed;
   // The launch-event laptop (staff viewing the public site) never gets these questions on the big screen.
-  const popupsAllowed = usePopupsAllowed() && !isPublicView();
-  const open = popupsAllowed && geo !== null && askGeo;
-  const notifOpen = popupsAllowed && geo !== null && !askGeo && askNotif;
+  const open = geo !== null && askGeo;
+  const notifOpen = geo !== null && !askGeo && askNotif;
 
   const close = () => {
     askedOnce(GEO_KEY, true);

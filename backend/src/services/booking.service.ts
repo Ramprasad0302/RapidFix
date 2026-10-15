@@ -31,6 +31,7 @@ import { bookingAdvance, ONLINE_CHARGE, razorpayConfigured, refundOnlineCharges 
 import { emitBookingEvent } from './realtime.service';
 import { acceptForReview, isReviewDemoCustomer } from './reviewDemo';
 import { isOwnUploadPath } from './storage.service';
+import { getSetting } from './settings.service';
 
 const IST_OFFSET_MS = 330 * 60_000;
 /** Average in-town two-wheeler speed used for ETA estimates. */
@@ -50,6 +51,8 @@ export const bookingInclude = {
   spareParts: { orderBy: { createdAt: 'asc' } },
   payment: { include: { transactions: { where: ONLINE_CHARGE, select: { amount: true } } } },
   review: true,
+  warrantyOf: { select: { id: true, code: true } },
+  warrantyClaims: { where: { status: { notIn: [B.PAYMENT_COMPLETED, B.CUSTOMER_CANCELLED, B.ADMIN_CANCELLED, B.TECHNICIAN_CANCELLED, B.REFUNDED, B.NO_SHOW] } }, select: { id: true }, take: 1 },
 } as const satisfies Prisma.BookingInclude;
 
 type ChargeRow = { id: string; title: string; description: string | null; amount: number; status: 'PENDING' | 'APPROVED' | 'REJECTED'; requestedAt: Date; respondedAt: Date | null };
@@ -123,7 +126,10 @@ const TECH_CONTACT_VISIBLE: BookingStatus[] = [
   B.PAYMENT_PENDING,
 ];
 
-export function toCustomerDetail(b: BookingRow): BookingDetailDto {
+/** Free repair window after a completed, paid job (admin setting `warranty.days`). */
+export const warrantyDaysSetting = async () => Number(await getSetting<number>('warranty.days', 10)) || 0;
+
+export function toCustomerDetail(b: BookingRow, warrantyDays = 10): BookingDetailDto {
   const t = b.technician;
   let distanceKm: number | null = null;
   let etaMinutes: number | null = null;
@@ -180,7 +186,21 @@ export function toCustomerDetail(b: BookingRow): BookingDetailDto {
     onlinePaymentAvailable: razorpayConfigured(),
     amountDue: amountDueOf(b),
     payNow: b.status === B.PENDING && b.payment ? Math.max(0, b.payment.amount - paidOnlineOf(b.payment)) : 0,
+    // Shown only while the technician is at the door waiting to start.
+    startCode: b.status === B.TECHNICIAN_ARRIVED ? b.startCode : null,
+    completionPhotos: asStringArray(b.completionPhotos),
+    warranty: b.warrantyOf
+      ? { originalBookingId: b.warrantyOf.id, originalCode: b.warrantyOf.code ?? '', deadline: b.warrantyReassigned ? null : (b.warrantyDeadline?.toISOString() ?? null), reassigned: b.warrantyReassigned }
+      : null,
+    warrantyUntil: warrantyUntilOf(b, warrantyDays),
+    warrantyClaimId: b.warrantyClaims[0]?.id ?? null,
   };
+}
+
+function warrantyUntilOf(b: BookingRow, days: number) {
+  if (!days || b.warrantyOfId || !b.technicianId || b.status !== B.PAYMENT_COMPLETED || !b.completedAt) return null;
+  const until = b.completedAt.getTime() + days * 86_400_000;
+  return until > Date.now() ? new Date(until).toISOString() : null;
 }
 
 // ─── Scheduling ──────────────────────────────────────────────────────────
@@ -469,7 +489,7 @@ async function findOwned(customerId: string, id: string) {
 }
 
 export async function getCustomerBooking(customerId: string, id: string) {
-  return toCustomerDetail(await findOwned(customerId, id));
+  return toCustomerDetail(await findOwned(customerId, id), await warrantyDaysSetting());
 }
 
 export async function customerStats(customerId: string): Promise<CustomerBookingStatsDto> {

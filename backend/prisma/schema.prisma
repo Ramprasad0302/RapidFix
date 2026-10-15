@@ -446,6 +446,8 @@ model Technician {
   panNumber          String?            @db.VarChar(10)
   /// The franchise this technician works under (null = RapidFix directly).
   franchiseId        String?            @db.Char(36)
+  /// Security deposit held by RapidFix (paise). Warranty penalties are taken from it.
+  depositBalance     Int                @default(0)
   createdAt          DateTime           @default(now())
   updatedAt          DateTime           @updatedAt
 
@@ -463,6 +465,7 @@ model Technician {
   payouts        Payout[]
   reviews        Review[]
   commissions    Commission[]
+  deposits       DepositTransaction[]
 
   @@index([verificationStatus, isOnline])
   @@index([district, state])
@@ -517,29 +520,41 @@ model TechnicianService {
 // ─── Bookings ────────────────────────────────────────────────────────────
 
 model Booking {
-  id              String        @id @default(uuid()) @db.Char(36)
-  seq             Int           @unique @default(autoincrement())
-  code            String?       @unique @db.VarChar(20)
-  customerId      String        @db.Char(36)
-  serviceId       String        @db.Char(36)
-  addressId       String        @db.Char(36)
-  technicianId    String?       @db.Char(36)
-  locationId      String?       @db.Char(36)
+  id                   String        @id @default(uuid()) @db.Char(36)
+  seq                  Int           @unique @default(autoincrement())
+  code                 String?       @unique @db.VarChar(20)
+  customerId           String        @db.Char(36)
+  serviceId            String        @db.Char(36)
+  addressId            String        @db.Char(36)
+  technicianId         String?       @db.Char(36)
+  locationId           String?       @db.Char(36)
   /// Franchise that owns this booking (from its locality, fixed at booking time).
-  franchiseId     String?       @db.Char(36)
-  couponId        String?       @db.Char(36)
-  status          BookingStatus @default(PENDING)
-  description     String        @db.Text
-  photos          Json
-  videoUrl        String?       @db.VarChar(512)
-  technicianNotes String?       @db.VarChar(500)
-  scheduleType    ScheduleType  @default(SCHEDULED)
-  scheduledFor    DateTime
-  timeSlot        String        @db.VarChar(8)
+  franchiseId          String?       @db.Char(36)
+  /// 4-digit code sent to the customer when the technician taps Start; must be entered to start.
+  startCode            String?       @db.VarChar(4)
+  startCodeAttempts    Int           @default(0)
+  /// Photos of the finished work, uploaded by the technician to complete the job.
+  completionPhotos     Json?
+  /// Warranty repair: the original booking, its technician and the 24-hour deadline.
+  warrantyOfId         String?       @db.Char(36)
+  warrantyTechnicianId String?       @db.Char(36)
+  warrantyDeadline     DateTime?
+  /// Original technician missed the deadline (or declined): another technician does it, paid from their deposit.
+  warrantyReassigned   Boolean       @default(false)
+  warrantyPenalty      Int?
+  couponId             String?       @db.Char(36)
+  status               BookingStatus @default(PENDING)
+  description          String        @db.Text
+  photos               Json
+  videoUrl             String?       @db.VarChar(512)
+  technicianNotes      String?       @db.VarChar(500)
+  scheduleType         ScheduleType  @default(SCHEDULED)
+  scheduledFor         DateTime
+  timeSlot             String        @db.VarChar(8)
   /// Address frozen at booking time so later edits don't rewrite history.
-  addressSnapshot Json
-  latitude        Float?
-  longitude       Float?
+  addressSnapshot      Json
+  latitude             Float?
+  longitude            Float?
 
   serviceCharge          Int
   visitCharge            Int           @default(0)
@@ -572,6 +587,8 @@ model Booking {
   location          Location?                 @relation(fields: [locationId], references: [id], onDelete: SetNull)
   franchise         Franchise?                @relation(fields: [franchiseId], references: [id], onDelete: SetNull)
   coupon            Coupon?                   @relation(fields: [couponId], references: [id], onDelete: SetNull)
+  warrantyOf        Booking?                  @relation("Warranty", fields: [warrantyOfId], references: [id], onDelete: SetNull)
+  warrantyClaims    Booking[]                 @relation("Warranty")
   statusHistory     BookingStatusHistory[]
   assignments       BookingAssignment[]
   items             BookingItem[]
@@ -589,6 +606,8 @@ model Booking {
   @@index([technicianId, status])
   @@index([status, scheduledFor])
   @@index([createdAt])
+  @@index([warrantyOfId])
+  @@index([warrantyDeadline])
   @@index([franchiseId, createdAt])
   @@map("bookings")
 }
@@ -1086,4 +1105,25 @@ model PrivateFile {
   createdAt DateTime @default(now())
 
   @@map("private_files")
+}
+
+/// Technician security deposit ledger: payments, warranty deductions, refunds (signed paise).
+model DepositTransaction {
+  id                String   @id @default(uuid()) @db.Char(36)
+  technicianId      String   @db.Char(36)
+  /// PAYMENT | DEDUCTION | REFUND | ADJUSTMENT
+  type              String   @db.VarChar(20)
+  amount            Int
+  balanceAfter      Int
+  description       String   @db.VarChar(255)
+  bookingId         String?  @db.Char(36)
+  razorpayPaymentId String?  @db.VarChar(64)
+  idempotencyKey    String   @unique @db.VarChar(128)
+  createdById       String?  @db.Char(36)
+  createdAt         DateTime @default(now())
+
+  technician Technician @relation(fields: [technicianId], references: [id], onDelete: Cascade)
+
+  @@index([technicianId, createdAt])
+  @@map("deposit_transactions")
 }

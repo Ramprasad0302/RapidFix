@@ -22,6 +22,8 @@ export async function cancelUnassignedBookings(now = Date.now()) {
     where: {
       status: { in: [B.SEARCHING, B.TECHNICIAN_ASSIGNED] },
       acceptedAt: null,
+      // Free warranty repairs are never cancelled: they go to another technician instead.
+      warrantyOfId: null,
       statusHistory: { some: { toStatus: B.SEARCHING, createdAt: { lt: cutoff } } },
     },
     include: { customer: { select: { userId: true } }, service: { select: { name: true } }, technician: { select: { userId: true } } },

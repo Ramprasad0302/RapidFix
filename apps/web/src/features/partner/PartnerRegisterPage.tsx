@@ -7,7 +7,9 @@ import { formatIndianPhone } from '@fixora/shared-utils';
 import { Alert, Logo } from '@fixora/ui';
 import { PageHeader } from '../../components/PageHeader';
 import { CenteredSpinner, ErrorState } from '../../components/States';
+import { api } from '../../lib/api';
 import { catalogApi, partnerApi } from '../../lib/endpoints';
+import type { ApiSuccess, DepositStatusDto } from '@fixora/shared-types';
 import { disposeRecaptcha, firebaseOtp, RECAPTCHA_CONTAINER, serverOtp, type OtpSender } from '../../lib/phoneOtp';
 import { authActions, homeFor, useAuth } from '../../store/auth';
 import { toast } from '../../store/toast';
@@ -50,19 +52,27 @@ export function PartnerRegisterPage() {
   const servicesOf = (categoryId: string) =>
     (services.data ?? []).filter((s) => s.category.id === categoryId && !s.slug.endsWith('-technician-visit')).map((s) => ({ id: s.id, name: s.name }));
   // Set before the session switches to TECHNICIAN, so this page sends them to documents, not the dashboard.
-  const [justRegistered, setJustRegistered] = useState(false);
+  const [justRegistered, setJustRegistered] = useState<string | null>(null);
   const register = useMutation({
-    mutationFn: (v: PartnerFormValues) => partnerApi.register(toPartnerPayload(v)),
-    onSuccess: (session) => {
-      setJustRegistered(true); // batched with the session update
+    mutationFn: async (v: PartnerFormValues) => {
+      const session = await partnerApi.register(toPartnerPayload(v));
+      // Security deposit switched on: pay it as part of sign-up, then upload documents.
+      const deposit = await api
+        .get<ApiSuccess<DepositStatusDto>>('/technician/deposit', { headers: { Authorization: `Bearer ${session.accessToken}` }, skipAuthRefresh: true })
+        .then((r) => r.data.data)
+        .catch(() => null);
+      return { session, next: deposit && deposit.due > 0 ? '/technician/deposit?next=/technician/documents' : '/technician/documents' };
+    },
+    onSuccess: ({ session, next }) => {
+      setJustRegistered(next); // batched with the session update
       authActions.setSession(session);
-      toast('Registration received! Now upload your documents to get verified.');
-      navigate('/technician/documents', { replace: true });
+      toast(next.startsWith('/technician/deposit') ? 'Registration received! Pay the security deposit, then upload your documents.' : 'Registration received! Now upload your documents to get verified.');
+      navigate(next, { replace: true });
     },
   });
 
   if (status === 'unknown') return <CenteredSpinner />;
-  if (user?.role === Role.TECHNICIAN) return <Navigate to={justRegistered ? '/technician/documents' : '/technician'} replace />;
+  if (user?.role === Role.TECHNICIAN) return <Navigate to={justRegistered ?? '/technician'} replace />;
 
   return (
     <div className="min-h-dvh lg:grid lg:grid-cols-[0.9fr_1.1fr] lg:bg-slate-50">

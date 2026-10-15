@@ -4,6 +4,7 @@ import { prisma } from '../config/prisma';
 import { dispatchBooking, expireOffers } from '../services/assignment.service';
 import { cancelUnassignedBookings } from '../services/autoCancel.service';
 import { expireUnpaidBookings, syncOpenOrders } from '../services/payment.service';
+import { reassignOverdueWarranty } from '../services/warranty.service';
 
 /** A booking with no candidates is retried at most this often. */
 const RETRY_MS = 30_000;
@@ -35,6 +36,8 @@ export function startDispatchWorker(intervalMs = 5000) {
         await expireUnpaidBookings();
         // No technician accepted within 30 minutes: cancel and refund.
         await cancelUnassignedBookings();
+        // Warranty repairs the original technician didn't finish in time → another technician.
+        await reassignOverdueWarranty();
       }
       const searching = await prisma.booking.findMany({
         where: { status: BookingStatus.SEARCHING },

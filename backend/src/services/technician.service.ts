@@ -29,7 +29,13 @@ import { transitionBooking } from './bookingState';
 import { estimateTechnicianEarning } from './commission.service';
 import { emitToUser } from './realtime.service';
 import { logger } from '../config/logger';
+import { env } from '../config/env';
 import { buildTimeline } from './bookingTimeline';
+import { randomInt } from 'node:crypto';
+import { assertDepositPaid, depositDue } from './deposit.service';
+import { settleWarranty } from './warranty.service';
+import { isOwnUploadPath } from './storage.service';
+import type { BookingWarrantyDto } from '@fixora/shared-types';
 
 const IST_OFFSET_MS = 330 * 60_000;
 
@@ -50,6 +56,7 @@ const jobInclude = {
   additionalCharges: { orderBy: { requestedAt: 'asc' } },
   spareParts: { orderBy: { createdAt: 'asc' } },
   payment: { include: { transactions: { where: ONLINE_CHARGE, select: { amount: true } } } },
+  warrantyOf: { select: { id: true, code: true } },
 } as const satisfies Prisma.BookingInclude;
 type JobRow = Prisma.BookingGetPayload<{ include: typeof jobInclude }>;
 
@@ -112,7 +119,7 @@ export async function technicianOf(userId: string) {
 }
 type Tech = Awaited<ReturnType<typeof technicianOf>>;
 
-export function toProfileSummary(t: Tech): TechnicianProfileSummary {
+export function toProfileSummary(t: Tech, due = 0): TechnicianProfileSummary {
   return {
     id: t.id,
     name: t.user.name ?? 'Partner',
@@ -125,8 +132,21 @@ export function toProfileSummary(t: Tech): TechnicianProfileSummary {
     ratingCount: t.ratingCount,
     experienceYears: t.experienceYears,
     skills: t.skills.map((s) => ({ id: s.category.id, name: s.category.name, slug: s.category.slug, iconKey: s.category.iconKey })),
+    depositDue: due,
   };
 }
+
+/** Profile card with the security deposit still due. */
+export async function profileSummary(t: Tech) {
+  return toProfileSummary(t, await depositDue(t));
+}
+
+export function warrantyOfDto(b: { warrantyOf: { id: string; code: string | null } | null; warrantyDeadline: Date | null; warrantyReassigned: boolean }): BookingWarrantyDto | null {
+  if (!b.warrantyOf) return null;
+  return { originalBookingId: b.warrantyOf.id, originalCode: b.warrantyOf.code ?? '', deadline: b.warrantyDeadline?.toISOString() ?? null, reassigned: b.warrantyReassigned };
+}
+
+export const photoList = (v: unknown): string[] => (Array.isArray(v) ? (v as string[]) : []);
 
 export async function dashboard(userId: string): Promise<TechnicianDashboardDto> {
   const tech = await technicianOf(userId);
@@ -142,7 +162,7 @@ export async function dashboard(userId: string): Promise<TechnicianDashboardDto>
     _sum: { technicianEarning: true },
   });
   return {
-    profile: toProfileSummary(tech),
+    profile: await profileSummary(tech),
     today: {
       jobs: today.length,
       completed: today.filter((b) => COMPLETED.includes(b.status)).length,
@@ -218,7 +238,57 @@ export async function getJob(userId: string, id: string): Promise<TechnicianJobD
     canCollectPayment: b.status === B.PAYMENT_PENDING,
     amountDue: amountDueOf(b),
     onlinePaymentAvailable: razorpayConfigured(),
+    startCodeSent: b.status === B.TECHNICIAN_ARRIVED && !!b.startCode,
+    completionPhotos: photoList(b.completionPhotos),
+    // The original technician sees the deadline; whoever took it over just sees it's a free repair.
+    warranty: warrantyOfDto({ ...b, warrantyDeadline: b.warrantyReassigned ? null : b.warrantyDeadline }),
   };
+}
+
+/** How many wrong start codes are allowed before a new one must be sent. */
+const START_CODE_TRIES = 5;
+
+/**
+ * At the door, the technician taps Start: the customer gets a 4-digit code
+ * (notification + live on their booking screen) that the technician must enter.
+ */
+export async function requestStartCode(userId: string, id: string) {
+  const tech = await technicianOf(userId);
+  const job = await findOwnedJob(tech.id, id);
+  if (job.status !== B.TECHNICIAN_ARRIVED) throw AppError.conflict('Mark yourself arrived first.', 'INVALID_TRANSITION');
+  const code = String(randomInt(0, 10_000)).padStart(4, '0');
+  await prisma.$transaction(async (tx) => {
+    await tx.booking.update({ where: { id: job.id }, data: { startCode: code, startCodeAttempts: 0 } });
+    await tx.notification.create({
+      data: {
+        userId: job.customer.userId,
+        type: 'START_CODE',
+        title: `Your start code: ${code}`,
+        body: `Share ${code} with ${tech.user.name ?? 'your technician'} only when they're at your place, to start your ${job.service.name}.`,
+        data: { bookingId: job.id },
+      },
+    });
+  });
+  emitToUser(job.customer.userId, SocketEvent.BOOKING_UPDATED, { bookingId: job.id });
+  if (env.NODE_ENV !== 'test') {
+    void import('../jobs/notification.worker')
+      .then(({ deliverPendingNotifications }) => deliverPendingNotifications())
+      .catch((err) => logger.warn({ err }, 'start code push failed'));
+  }
+  return getJob(userId, id);
+}
+
+async function checkStartCode(job: { id: string; startCode: string | null; startCodeAttempts: number }, code: string | undefined) {
+  if (!job.startCode) throw AppError.badRequest('Send the start code to the customer first.', 'START_CODE_REQUIRED');
+  if (!code || !/^\d{4}$/.test(code)) throw AppError.badRequest('Enter the 4-digit code from the customer.', 'START_CODE_REQUIRED');
+  if (code === job.startCode) return;
+  const tries = job.startCodeAttempts + 1;
+  if (tries >= START_CODE_TRIES) {
+    await prisma.booking.update({ where: { id: job.id }, data: { startCode: null, startCodeAttempts: 0 } });
+    throw AppError.badRequest('Too many wrong codes. Send a new code to the customer.', 'START_CODE_LOCKED');
+  }
+  await prisma.booking.update({ where: { id: job.id }, data: { startCodeAttempts: tries } });
+  throw AppError.badRequest(`Wrong code. ${START_CODE_TRIES - tries} tries left.`, 'START_CODE_WRONG');
 }
 
 const ACTION_TARGET: Record<TechnicianJobAction, BookingStatus> = {
@@ -238,7 +308,14 @@ const CUSTOMER_NOTICE: Partial<Record<TechnicianJobAction, (tech: string, servic
   COMPLETE: (_t, s) => ({ type: 'SERVICE_COMPLETED', title: 'Service completed', body: `Your ${s} is complete.` }),
 };
 
-export async function performAction(userId: string, id: string, action: TechnicianJobAction, reason?: string, position?: { lat: number; lng: number }) {
+export interface ActionExtras {
+  /** START: the 4-digit code the customer received. */
+  code?: string;
+  /** COMPLETE: photos of the finished work (1–5 uploads). */
+  photos?: string[];
+}
+
+export async function performAction(userId: string, id: string, action: TechnicianJobAction, reason?: string, position?: { lat: number; lng: number }, extras: ActionExtras = {}) {
   const tech = await technicianOf(userId);
   if (tech.verificationStatus !== 'VERIFIED') {
     throw AppError.forbidden('Only verified partners can take jobs.', 'TECHNICIAN_NOT_VERIFIED');
@@ -248,6 +325,12 @@ export async function performAction(userId: string, id: string, action: Technici
     throw AppError.conflict('This action is not available for the job right now.', 'INVALID_TRANSITION');
   }
   const now = new Date();
+  if (action === 'START') await checkStartCode(job, extras.code);
+  const photos = (extras.photos ?? []).filter((p) => typeof p === 'string');
+  if (action === 'COMPLETE') {
+    if (photos.length < 1) throw AppError.badRequest('Add at least one photo of the finished work.', 'COMPLETION_PHOTO_REQUIRED');
+    if (photos.length > 5 || !photos.every(isOwnUploadPath)) throw AppError.badRequest('Invalid photo', 'INVALID_PHOTO');
+  }
 
   // Starting the trip: record where the technician is right now, so the customer's live map and
   // the "on the way" notification have a real position and ETA from the first second.
@@ -277,15 +360,19 @@ export async function performAction(userId: string, id: string, action: Technici
       action === 'ACCEPT'
         ? { acceptedAt: now }
         : action === 'START'
-          ? { startedAt: now }
+          ? { startedAt: now, startCode: null, startCodeAttempts: 0 }
           : action === 'COMPLETE'
-            ? { completedAt: now }
+            ? { completedAt: now, completionPhotos: photos }
             : {};
     const state = await transitionBooking(tx, job, target, { actorId: userId, note: reason, data });
 
     if (action === 'REJECT') {
       // Back to the pool; the assignment engine (Phase 6) re-offers it.
-      await tx.booking.update({ where: { id: job.id }, data: { technicianId: null, assignedAt: null } });
+      await tx.booking.update({
+        where: { id: job.id },
+        // Declining your own warranty repair hands it to someone else, paid from your deposit.
+        data: { technicianId: null, assignedAt: null, ...(job.warrantyOfId && !job.warrantyReassigned && { warrantyReassigned: true }) },
+      });
       await tx.bookingAssignment.updateMany({
         where: { bookingId: job.id, technicianId: tech.id, status: 'OFFERED' },
         data: { status: 'REJECTED', respondedAt: now, rejectReason: reason ?? null },
@@ -325,6 +412,8 @@ export async function performAction(userId: string, id: string, action: Technici
 
   // Paid online in advance? The job settles itself the moment it's completed.
   if (action === 'COMPLETE') await settleIfPrepaid(job.id, userId).catch((err) => logger.error({ err, bookingId: job.id }, 'prepaid settlement failed'));
+  // Warranty repair: free for the customer; pay a replacement technician from the original one's deposit.
+  if (action === 'COMPLETE' && job.warrantyOfId) await settleWarranty(job.id).catch((err) => logger.error({ err, bookingId: job.id }, 'warranty settlement failed'));
 
   const event = CUSTOMER_EVENT[action];
   if (event) emitToUser(job.customer.userId, event, { bookingId: job.id, ...(action === 'EN_ROUTE' && trip && { lat: trip.lat, lng: trip.lng, distanceKm: trip.distanceKm, etaMinutes: trip.etaMinutes }) });
@@ -372,6 +461,7 @@ export async function pendingRequests(userId: string): Promise<TechnicianRequest
         offeredAt: o.offeredAt.toISOString(),
         expiresAt: o.expiresAt.toISOString(),
         isManual: o.isManual,
+        isWarranty: !!b.warrantyOfId,
       };
     }),
   );
@@ -389,6 +479,7 @@ export async function setOnline(userId: string, online: boolean, coords?: { lat:
   if (online && tech.verificationStatus !== 'VERIFIED') {
     throw AppError.forbidden('You can go online once your profile is verified.', 'TECHNICIAN_NOT_VERIFIED');
   }
+  if (online) await assertDepositPaid(tech);
   await prisma.technician.update({
     where: { id: tech.id },
     data: {
@@ -396,7 +487,7 @@ export async function setOnline(userId: string, online: boolean, coords?: { lat:
       ...(coords && { lastLatitude: coords.lat, lastLongitude: coords.lng, lastLocationAt: new Date() }),
     },
   });
-  return toProfileSummary(await technicianOf(userId));
+  return profileSummary(await technicianOf(userId));
 }
 
 export async function earnings(userId: string, month?: string): Promise<TechnicianEarningsDto> {

@@ -4,7 +4,6 @@ import { ADMIN_ROLES, Role } from '@fixora/shared-types';
 import { CenteredSpinner } from '../components/States';
 import { AreaFrame, CustomerArea, RequireRole, StripCustomerPrefix } from './guards';
 import { RouteError } from './RouteError';
-import { LaunchGate } from '../components/LaunchGate';
 
 /** Code-split route: each page loads only when first visited. */
 function page<M extends Record<string, unknown>>(load: () => Promise<M>, name: keyof M): Pick<RouteObject, 'lazy'> {
@@ -25,9 +24,7 @@ export const router = createBrowserRouter([
     element: (
       <>
         <ScrollRestoration />
-        <LaunchGate>
-          <Outlet />
-        </LaunchGate>
+        <Outlet />
       </>
     ),
     errorElement: <RouteError />,
@@ -118,6 +115,7 @@ export const router = createBrowserRouter([
               { path: 'jobs/:id/invoice', ...page(invoice, 'TechnicianInvoicePage') },
               { path: 'profile/edit', ...page(techAccount, 'ProfileDetailsPage') },
               { path: 'payout-details', ...page(techAccount, 'PayoutDetailsPage') },
+              { path: 'deposit', ...page(techAccount, 'DepositPage') },
               { path: 'documents', ...page(techAccount, 'DocumentsPage') },
               { path: 'reviews', ...page(techAccount, 'ReviewsPage') },
               { path: 'performance', ...page(techAccount, 'PerformancePage') },

@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router';
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { CircleCheck, CircleX, List, Map as MapIcon, Star, UsersRound } from 'lucide-react';
+import { CircleCheck, CircleX, List, Map as MapIcon, ShieldCheck, Star, UsersRound } from 'lucide-react';
 import { hasPermission, Permission, SocketEvent, type AdminTechnicianDetailDto, type AdminTechnicianRowDto, type TechnicianVerificationStatus, type UserStatus } from '@fixora/shared-types';
 import { formatINR, formatIndianPhone } from '@fixora/shared-utils';
 import { Alert, Button, cx } from '@fixora/ui';
@@ -18,7 +18,8 @@ import { toast } from '../../../store/toast';
 import { useCategories } from '../../customer/queries';
 import { PrivateThumb } from '../../technician/pages/AccountPages';
 import { Card } from '../components/Card';
-import { DataTable, Facts, FilterSelect, humanize, PageTitle, Pager, ReasonDialog, SearchBox, Section, useUrlParams, type Column, useFranchiseColumn } from '../components/kit';
+import { DataTable, Facts, Field, FilterSelect, humanize, inputCls, PageTitle, Pager, ReasonDialog, SearchBox, Section, useUrlParams, type Column, useFranchiseColumn } from '../components/kit';
+import { Toggle } from '../../../components/Toggle';
 import { userStatusPill } from './CustomersPage';
 
 const PAGE_SIZE = 20;
@@ -114,6 +115,7 @@ export function TechniciansPage() {
           </div>
         }
       />
+      <DepositSwitch />
       {view === 'map' ? (
         <LiveMap onOpen={(id) => set({ id, view: 'map' })} />
       ) : (
@@ -384,6 +386,8 @@ function TechnicianDrawer({ id }: { id: string }) {
         </ul>
       </Section>
 
+      <DepositSection technicianId={t.id} />
+
       <Section title="Earnings & payout">
         <Facts
           items={[
@@ -571,6 +575,168 @@ function FranchiseSection({ t, onChanged }: { t: AdminTechnicianDetailDto; onCha
         ))}
       </select>
       <p className="mt-1 text-xs text-slate-500">A franchise technician gets that franchise's bookings, and its manager can verify and manage them.</p>
+    </Section>
+  );
+}
+
+/** Security deposit on/off for all technicians (super admin / settings staff switch it). */
+function DepositSwitch() {
+  const qc = useQueryClient();
+  const role = useAuth((s) => s.user?.role);
+  const canChange = !!role && hasPermission(role, Permission.SETTINGS_MANAGE);
+  const cfg = useQuery({ queryKey: ['admin', 'deposit'], queryFn: adminModulesApi.depositConfig });
+  const [amount, setAmount] = useState<string | null>(null);
+  const [confirm, setConfirm] = useState(false);
+  const save = useMutation({
+    mutationFn: adminModulesApi.setDepositConfig,
+    onSuccess: (d) => {
+      qc.setQueryData(['admin', 'deposit'], d);
+      void qc.invalidateQueries({ queryKey: ['admin', 'technicians'] });
+      setAmount(null);
+      setConfirm(false);
+      toast(d.enabled ? `Security deposit is ON — ${formatINR(d.amountRupees * 100)} per technician` : 'Security deposit is OFF');
+    },
+    onError: (e) => toast((e as Error).message, 'error'),
+  });
+  if (!cfg.data) return null;
+  const c = cfg.data;
+  const rupees = amount ?? String(c.amountRupees);
+  const validAmount = /^\d+$/.test(rupees) && Number(rupees) >= 100 && Number(rupees) <= 100_000;
+  return (
+    <Card className="mt-6">
+      <div className="flex flex-wrap items-center gap-4">
+        <ShieldCheck className={cx('size-8 shrink-0', c.enabled ? 'text-success' : 'text-slate-400')} aria-hidden />
+        <div className="min-w-0 flex-1">
+          <p className="font-semibold text-slate-900">
+            Security deposit · <span className={c.enabled ? 'text-success' : 'text-slate-500'}>{c.enabled ? 'ON' : 'OFF'}</span>
+          </p>
+          <p className="text-sm text-slate-600">
+            When on, every technician must pay {formatINR(c.amountRupees * 100)} to go online — new partners during sign-up, existing ones before their next job. Missed warranty repairs are paid
+            from it.
+          </p>
+        </div>
+        {canChange && (
+          <div className="flex items-end gap-3">
+            <Field label="Amount (₹)" className="w-28">
+              <input inputMode="numeric" value={rupees} onChange={(e) => setAmount(e.target.value.replace(/[^\d]/g, '').slice(0, 6))} className={inputCls} />
+            </Field>
+            {amount !== null && amount !== String(c.amountRupees) && (
+              <Button variant="outline" disabled={!validAmount} loading={save.isPending} onClick={() => save.mutate({ amountRupees: Number(rupees) })}>
+                Save
+              </Button>
+            )}
+            <div className="pb-2.5">
+              <Toggle label={c.enabled ? 'Turn security deposit off' : 'Turn security deposit on'} checked={c.enabled} disabled={save.isPending} onChange={(v) => (v ? setConfirm(true) : save.mutate({ enabled: false }))} />
+            </div>
+          </div>
+        )}
+      </div>
+      <Dialog
+        variant="center"
+        open={confirm}
+        onClose={() => setConfirm(false)}
+        title="Turn on the security deposit?"
+        footer={
+          <div className="flex justify-end gap-3">
+            <Button variant="outline" onClick={() => setConfirm(false)}>
+              Cancel
+            </Button>
+            <Button disabled={!validAmount} loading={save.isPending} onClick={() => save.mutate({ enabled: true, amountRupees: Number(rupees) })}>
+              Turn on
+            </Button>
+          </div>
+        }
+      >
+        <p className="text-[15px] text-slate-600">
+          Technicians who haven't paid {validAmount ? formatINR(Number(rupees) * 100) : 'the deposit'} go offline now and get a notification to pay it in the app. They can work again as soon as they pay.
+        </p>
+      </Dialog>
+    </Card>
+  );
+}
+
+/** One technician's deposit: balance, history, and cash received / refunded at the office. */
+function DepositSection({ technicianId }: { technicianId: string }) {
+  const qc = useQueryClient();
+  const dep = useQuery({ queryKey: ['admin', 'technician', technicianId, 'deposit'], queryFn: () => adminModulesApi.technicianDeposit(technicianId) });
+  const [entry, setEntry] = useState<'PAYMENT' | 'REFUND' | null>(null);
+  const [amount, setAmount] = useState('');
+  const [note, setNote] = useState('');
+  const save = useMutation({
+    mutationFn: () => adminModulesApi.technicianDepositEntry(technicianId, { type: entry!, amount: Number(amount) * 100, note: note.trim() }),
+    onSuccess: (d) => {
+      qc.setQueryData(['admin', 'technician', technicianId, 'deposit'], d);
+      toast(entry === 'REFUND' ? 'Refund recorded' : 'Deposit recorded');
+      setEntry(null);
+      setAmount('');
+      setNote('');
+    },
+  });
+  const d = dep.data;
+  if (!d) return null;
+  const valid = /^\d+$/.test(amount) && Number(amount) >= 1 && note.trim().length >= 2;
+  return (
+    <Section title="Security deposit">
+      <Facts
+        items={[
+          ['Held', formatINR(d.balance)],
+          ['Required', d.enabled ? formatINR(d.required) : 'Off'],
+          ['Still due', <span key="due" className={d.due > 0 ? 'font-semibold text-danger' : ''}>{formatINR(d.due)}</span>],
+        ]}
+      />
+      <div className="mt-3 flex gap-2">
+        <Button size="sm" variant="outline" onClick={() => { setEntry('PAYMENT'); setAmount(d.due > 0 ? String(d.due / 100) : ''); }}>
+          Record cash received
+        </Button>
+        {d.balance > 0 && (
+          <Button size="sm" variant="outline" onClick={() => { setEntry('REFUND'); setAmount(String(d.balance / 100)); }}>
+            Refund deposit
+          </Button>
+        )}
+      </div>
+      {d.transactions.length > 0 && (
+        <ul className="mt-3 divide-y divide-slate-100 text-sm">
+          {d.transactions.map((t) => (
+            <li key={t.id} className="flex items-start justify-between gap-3 py-2">
+              <span className="min-w-0">
+                <span className="block text-slate-800">{t.description}</span>
+                <span className="text-xs text-slate-500">{formatDate(t.createdAt)} · balance {formatINR(t.balanceAfter)}</span>
+              </span>
+              <span className={cx('shrink-0 font-semibold', t.amount < 0 ? 'text-danger' : 'text-success')}>
+                {t.amount < 0 ? '−' : '+'}
+                {formatINR(Math.abs(t.amount))}
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
+      <Dialog
+        variant="center"
+        open={entry !== null}
+        onClose={() => setEntry(null)}
+        title={entry === 'REFUND' ? 'Refund security deposit' : 'Record deposit received'}
+        footer={
+          <div className="flex justify-end gap-3">
+            <Button variant="outline" onClick={() => setEntry(null)}>
+              Cancel
+            </Button>
+            <Button disabled={!valid} loading={save.isPending} onClick={() => save.mutate()}>
+              Save
+            </Button>
+          </div>
+        }
+      >
+        <div className="flex flex-col gap-3">
+          <Field label="Amount (₹)">
+            <input inputMode="numeric" value={amount} onChange={(e) => setAmount(e.target.value.replace(/[^\d]/g, '').slice(0, 6))} className={inputCls} />
+          </Field>
+          <Field label="Note" hint={entry === 'REFUND' ? 'e.g. Left RapidFix — returned by bank transfer' : 'e.g. Cash at Tanuku office, receipt 104'}>
+            <input value={note} maxLength={200} onChange={(e) => setNote(e.target.value)} className={inputCls} />
+          </Field>
+          {entry === 'REFUND' && <p className="text-sm text-slate-600">The technician goes offline if their deposit falls below the required amount.</p>}
+          {save.isError && <Alert>{save.error.message}</Alert>}
+        </div>
+      </Dialog>
     </Section>
   );
 }

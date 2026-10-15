@@ -11,6 +11,7 @@ import { validate } from '../middleware/validate';
 import * as bookings from '../services/booking.service';
 import * as payments from '../services/payment.service';
 import * as work from '../services/work.service';
+import { raiseWarrantyClaim } from '../services/warranty.service';
 import { isOwnUploadPath } from '../services/storage.service';
 import { AppError } from '../utils/AppError';
 import { ok, paginationMeta } from '../utils/response';
@@ -189,6 +190,22 @@ customerRouter.post(
   async (req, res) => {
     const { customerId, userId } = await customerOf(req);
     ok(res, await bookings.cancelCustomerBooking(customerId, userId, String(req.params.id), req.body.reason));
+  },
+);
+
+/** 10-day service warranty: the problem is back → a free repair by the same technician. */
+customerRouter.post(
+  '/bookings/:id/warranty',
+  validate(
+    z.object({
+      description: z.string().trim().min(3).max(500),
+      photos: z.array(z.string().max(512).refine(isOwnUploadPath, 'Invalid photo')).max(5).default([]),
+    }),
+  ),
+  async (req, res) => {
+    const { customerId, userId } = await customerOf(req);
+    const id = await raiseWarrantyClaim(userId, String(req.params.id), req.body);
+    ok(res, await bookings.getCustomerBooking(customerId, id), 201);
   },
 );
 

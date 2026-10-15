@@ -2,7 +2,7 @@ import { afterAll, beforeEach, describe, expect, it } from 'vitest';
 import { prisma } from '../src/config/prisma';
 import { dispatchBooking } from '../src/services/assignment.service';
 import { signAccessToken } from '../src/services/token.service';
-import { API, bearer, otpLogin, request, resetDb, sampleAddress, seedCatalog } from './helpers';
+import { API, bearer, otpLogin, request, resetDb, sampleAddress, seedCatalog, jobAction } from './helpers';
 
 let serviceId: string;
 let categoryId: string;
@@ -51,7 +51,7 @@ async function startedJob() {
   const res = await request().post(`${API}/customer/bookings`).set(bearer(customer.token)).send({ serviceId, scheduleType: 'NOW', address: sampleAddress }).expect(201);
   const id = res.body.data.id as string;
   expect(await dispatchBooking(id)).toBe('offered');
-  for (const a of ['accept', 'en-route', 'arrived', 'start']) await request().post(`${API}/technician/jobs/${id}/${a}`).set(bearer(tech.token)).send({}).expect(200);
+  for (const a of ['accept', 'en-route', 'arrived', 'start']) await jobAction(id, a, tech.token).expect(200);
   return id;
 }
 
@@ -90,7 +90,7 @@ describe('spare parts bought by the technician', () => {
       .expect(200);
     expect(approved.body.data.price).toMatchObject({ additionalCharges: 70_000, spareParts: 62_000, total: 171_900 });
 
-    await request().post(`${API}/technician/jobs/${id}/complete`).set(bearer(tech.token)).send({}).expect(200);
+    await jobAction(id, 'complete', tech.token).expect(200);
     // Still editable while the bill is unpaid (e.g. the receipt was found after finishing).
     const extra = await addSpare(id, { name: 'Screws', quantity: 4, unitPrice: 500 }).expect(201);
     expect(extra.body.data).toMatchObject({ amountDue: 173_900 });
@@ -127,7 +127,7 @@ describe('spare parts bought by the technician', () => {
     // Not started yet.
     await addSpare(id, { name: 'Capacitor', quantity: 1, unitPrice: 25_000 }).expect(409);
 
-    for (const a of ['en-route', 'arrived', 'start']) await request().post(`${API}/technician/jobs/${id}/${a}`).set(bearer(tech.token)).send({}).expect(200);
+    for (const a of ['en-route', 'arrived', 'start']) await jobAction(id, a, tech.token).expect(200);
     const other = await makeTechnician('+919000000102');
     await addSpare(id, { name: 'Capacitor', quantity: 1, unitPrice: 25_000 }, other.token).expect(404);
     await addSpare(id, { name: 'Capacitor', quantity: 0, unitPrice: 25_000 }).expect(400);

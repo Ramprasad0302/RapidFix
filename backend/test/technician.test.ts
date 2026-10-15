@@ -1,7 +1,7 @@
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { prisma } from '../src/config/prisma';
 import { signAccessToken } from '../src/services/token.service';
-import { API, bearer, createTechnician, otpLogin, request, resetDb, sampleAddress, seedCatalog } from './helpers';
+import { API, bearer, createTechnician, otpLogin, request, resetDb, sampleAddress, seedCatalog, jobAction } from './helpers';
 
 let bookingId: string;
 let techToken: string;
@@ -26,8 +26,7 @@ beforeEach(async () => {
 });
 afterAll(() => prisma.$disconnect());
 
-const act = (action: string, token = techToken) =>
-  request().post(`${API}/technician/jobs/${bookingId}/${action}`).set(bearer(token)).send({});
+const act = (action: string, token = techToken) => jobAction(bookingId, action, token);
 
 describe('technician job lifecycle', () => {
   it('accept → en route → arrived → start → complete, following the state machine', async () => {

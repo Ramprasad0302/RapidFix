@@ -1,10 +1,10 @@
 import { useState, type ReactNode } from 'react';
 import { useNavigate, useParams } from 'react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { ArrowRight, CalendarDays, FileText, Info, MapPin, MessageSquareText, Navigation, NotebookPen, Phone, Wrench } from 'lucide-react';
+import { ArrowRight, CalendarDays, FileText, Info, KeyRound, MapPin, MessageSquareText, Navigation, NotebookPen, Phone, ShieldCheck, Wrench } from 'lucide-react';
 import type { TechnicianJobAction, TechnicianJobDetailDto } from '@fixora/shared-types';
 import { formatINR, formatIndianPhone } from '@fixora/shared-utils';
-import { Alert, Button } from '@fixora/ui';
+import { Alert, Button, OtpInput } from '@fixora/ui';
 import { Avatar } from '../../../components/Avatar';
 import { Dialog } from '../../../components/Dialog';
 import { PageHeader } from '../../../components/PageHeader';
@@ -14,7 +14,9 @@ import { ServiceArt } from '../../../components/ServiceArt';
 import { CenteredSpinner, ErrorState } from '../../../components/States';
 import { StatusBadge } from '../../../components/StatusBadge';
 import { mediaUrl } from '../../../lib/api';
-import { technicianApi } from '../../../lib/endpoints';
+import { PhotoPicker, PhotoStrip } from '../../../components/PhotoPicker';
+import { compressImage } from '../../../lib/imageCompress';
+import { technicianApi, uploadApi } from '../../../lib/endpoints';
 import { addressLines, formatSchedule } from '../../../lib/format';
 import { useBookingRoom } from '../../../lib/socket';
 import { useScreenWakeLock } from '../../../lib/wakeLock';
@@ -51,12 +53,15 @@ function Details({ j }: { j: TechnicianJobDetailDto }) {
   const navigate = useNavigate();
   const [notes, setNotes] = useState(j.technicianNotes ?? '');
   const [confirmReject, setConfirmReject] = useState(false);
+  const [startOpen, setStartOpen] = useState(false);
+  const [completeOpen, setCompleteOpen] = useState(false);
   // Travelling: keep the screen on so GPS keeps flowing to the customer's live map.
   const travelling = j.status === 'TECHNICIAN_EN_ROUTE';
   useScreenWakeLock(travelling);
 
   const act = useMutation({
     mutationFn: async (action: TechnicianJobAction) => {
+      if (action === 'START' || action === 'COMPLETE') throw new Error('unreachable');
       // Starting the trip: send where we are now, so the customer sees us on the live map at once.
       const position =
         action === 'EN_ROUTE'
@@ -88,6 +93,13 @@ function Details({ j }: { j: TechnicianJobDetailDto }) {
   });
 
   const primary = j.actions.find((a) => a !== 'REJECT');
+  // Start needs the customer's code; Complete needs photos of the finished work.
+  const runPrimary = (a: TechnicianJobAction) => (a === 'START' ? setStartOpen(true) : a === 'COMPLETE' ? setCompleteOpen(true) : act.mutate(a));
+  const done = (updated: TechnicianJobDetailDto, msg: string) => {
+    void qc.invalidateQueries({ queryKey: ['tech'] });
+    qc.setQueryData(['tech', 'job', j.id], updated);
+    toast(msg);
+  };
   const chatOpen = !!j.customerPhone && !['PAYMENT_COMPLETED', 'REFUNDED', 'CUSTOMER_CANCELLED', 'ADMIN_CANCELLED', 'TECHNICIAN_CANCELLED'].includes(j.status);
   const directions =
     j.latitude != null && j.longitude != null
@@ -115,6 +127,18 @@ function Details({ j }: { j: TechnicianJobDetailDto }) {
           </div>
         </div>
       </section>
+
+      {j.warranty && (
+        <p role="status" className="flex items-start gap-2 rounded-xl bg-amber-50 px-3.5 py-2.5 text-sm text-amber-900">
+          <ShieldCheck className="mt-0.5 size-4.5 shrink-0" aria-hidden />
+          <span>
+            <b>Free warranty repair</b> of {j.warranty.originalCode}. No charge to the customer.
+            {j.warranty.deadline && (
+              <> Finish by {new Date(j.warranty.deadline).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })} — otherwise it goes to another technician, paid from your security deposit.</>
+            )}
+          </span>
+        </p>
+      )}
 
       {travelling && (
         <p role="status" className="flex items-center gap-2 rounded-xl bg-fixora-blue-soft px-3.5 py-2.5 text-sm text-fixora-blue">
@@ -184,6 +208,13 @@ function Details({ j }: { j: TechnicianJobDetailDto }) {
         )}
       </section>
 
+      {j.completionPhotos.length > 0 && (
+        <section>
+          <h3 className="mb-2 text-lg font-semibold text-slate-900">Photos of the finished work</h3>
+          <PhotoStrip photos={j.completionPhotos} alt="Finished work" />
+        </section>
+      )}
+
       <SparePartsSection j={j} />
       <ExtraWorkSection j={j} />
       {!j.canCollectPayment && <CollectPaymentCard j={j} />}
@@ -216,7 +247,7 @@ function Details({ j }: { j: TechnicianJobDetailDto }) {
           </Button>
         </div>
       ) : primary ? (
-        <Button size="lg" fullWidth loading={act.isPending} onClick={() => act.mutate(primary)} className="h-14 text-[16px]">
+        <Button size="lg" fullWidth loading={act.isPending} onClick={() => runPrimary(primary)} className="h-14 text-[16px]">
           {ACTION_LABEL[primary]} <ArrowRight className="size-5" aria-hidden />
         </Button>
       ) : null}
@@ -231,9 +262,110 @@ function Details({ j }: { j: TechnicianJobDetailDto }) {
           </Button>
         }
       >
-        <p className="text-[15px] text-slate-600">The job will be offered to another professional.</p>
+        <p className="text-[15px] text-slate-600">
+          {j.warranty?.deadline ? 'This warranty repair will go to another technician, paid from your security deposit.' : 'The job will be offered to another professional.'}
+        </p>
       </Dialog>
+      <StartCodeDialog j={j} open={startOpen} onClose={() => setStartOpen(false)} onStarted={(d) => done(d, 'Service started ✓')} />
+      <CompleteDialog j={j} open={completeOpen} onClose={() => setCompleteOpen(false)} onDone={(d) => done(d, 'Service completed ✓')} />
     </main>
+  );
+}
+
+/** Start Service: text the customer a 4-digit code, then type the code they read out. */
+function StartCodeDialog({ j, open, onClose, onStarted }: { j: TechnicianJobDetailDto; open: boolean; onClose(): void; onStarted(d: TechnicianJobDetailDto): void }) {
+  const qc = useQueryClient();
+  const [code, setCode] = useState('');
+  const send = useMutation({
+    mutationFn: () => technicianApi.sendStartCode(j.id),
+    onSuccess: (d) => {
+      qc.setQueryData(['tech', 'job', j.id], d);
+      setCode('');
+      toast('Code sent to the customer');
+    },
+  });
+  const start = useMutation({
+    mutationFn: () => technicianApi.act(j.id, 'START', undefined, undefined, { code }),
+    onSuccess: (d) => {
+      setCode('');
+      onClose();
+      if (d) onStarted(d);
+    },
+    onError: (e) => {
+      setCode('');
+      // Too many wrong tries: the code was cleared — a new one must be sent.
+      if ((e as { code?: string }).code === 'START_CODE_LOCKED' || (e as { code?: string }).code === 'START_CODE_REQUIRED') void qc.invalidateQueries({ queryKey: ['tech', 'job', j.id] });
+    },
+  });
+  const sent = j.startCodeSent;
+  return (
+    <Dialog
+      open={open}
+      onClose={onClose}
+      title="Start service"
+      footer={
+        sent ? (
+          <Button size="lg" fullWidth disabled={code.length !== 4} loading={start.isPending} onClick={() => start.mutate()}>
+            Verify & start
+          </Button>
+        ) : (
+          <Button size="lg" fullWidth loading={send.isPending} onClick={() => send.mutate()}>
+            Send code to customer
+          </Button>
+        )
+      }
+    >
+      <div className="flex flex-col gap-3">
+        <p className="flex items-start gap-2 text-[15px] text-slate-600">
+          <KeyRound className="mt-0.5 size-5 shrink-0 text-fixora-blue" aria-hidden />
+          {sent ? `Ask ${j.customerName} for the 4-digit code shown in their RapidFix app.` : `${j.customerName} gets a 4-digit code in the RapidFix app. Enter it to start the work.`}
+        </p>
+        {sent && (
+          <>
+            <OtpInput length={4} value={code} onChange={setCode} autoFocus invalid={start.isError} />
+            <button type="button" className="self-start text-sm font-semibold text-fixora-blue" disabled={send.isPending} onClick={() => send.mutate()}>
+              Send a new code
+            </button>
+          </>
+        )}
+        {(send.isError || start.isError) && <Alert>{(start.error ?? send.error)!.message}</Alert>}
+      </div>
+    </Dialog>
+  );
+}
+
+/** Complete Service: photos of the finished work (shown to the customer and RapidFix). */
+function CompleteDialog({ j, open, onClose, onDone }: { j: TechnicianJobDetailDto; open: boolean; onClose(): void; onDone(d: TechnicianJobDetailDto): void }) {
+  const [files, setFiles] = useState<File[]>([]);
+  const finish = useMutation({
+    mutationFn: async () => {
+      const photos: string[] = [];
+      for (const f of files) photos.push((await uploadApi.upload(await compressImage(f), 'image')).path);
+      return technicianApi.act(j.id, 'COMPLETE', undefined, undefined, { photos });
+    },
+    onSuccess: (d) => {
+      setFiles([]);
+      onClose();
+      if (d) onDone(d);
+    },
+  });
+  return (
+    <Dialog
+      open={open}
+      onClose={onClose}
+      title="Complete service"
+      footer={
+        <Button size="lg" fullWidth disabled={files.length === 0} loading={finish.isPending} onClick={() => finish.mutate()}>
+          Upload & complete
+        </Button>
+      }
+    >
+      <div className="flex flex-col gap-3">
+        <p className="text-[15px] text-slate-600">Take clear photos of the repaired {j.service.name.toLowerCase()} (1–5). The customer and RapidFix will see them.</p>
+        <PhotoPicker files={files} onChange={setFiles} label="Add photo" />
+        {finish.isError && <Alert>{finish.error.message}</Alert>}
+      </div>
+    </Dialog>
   );
 }
 

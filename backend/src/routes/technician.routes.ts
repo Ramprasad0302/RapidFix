@@ -9,6 +9,7 @@ import * as account from '../services/technicianAccount.service';
 import * as payments from '../services/payment.service';
 import * as spares from '../services/spareParts.service';
 import * as work from '../services/work.service';
+import * as deposit from '../services/deposit.service';
 import { signLocationToken, verifyLocationToken } from '../services/token.service';
 import { ok } from '../utils/response';
 
@@ -38,7 +39,7 @@ technicianRouter.post('/location-key', (req, res) => {
 });
 
 technicianRouter.get('/profile', async (req, res) => {
-  ok(res, tech.toProfileSummary(await tech.technicianOf(authOf(req).userId)));
+  ok(res, await tech.profileSummary(await tech.technicianOf(authOf(req).userId)));
 });
 
 /** "Services I do": pick the specific services within your types of work (e.g. TV, washing machine). */
@@ -230,14 +231,46 @@ for (const [path, action] of Object.entries(ACTIONS)) {
         // Starting the trip sends the technician's current GPS position.
         lat: z.number().min(-90).max(90).optional(),
         lng: z.number().min(-180).max(180).optional(),
+        // Start: the customer's 4-digit code. Complete: photos of the finished work.
+        code: z.string().trim().max(8).optional(),
+        photos: z.array(z.string().max(512)).max(5).optional(),
       }),
     ),
     async (req, res) => {
-      const { reason, lat, lng } = req.body as { reason?: string; lat?: number; lng?: number };
-      ok(res, await tech.performAction(authOf(req).userId, String(req.params.id), action, reason, lat != null && lng != null ? { lat, lng } : undefined));
+      const { reason, lat, lng, code, photos } = req.body as { reason?: string; lat?: number; lng?: number; code?: string; photos?: string[] };
+      ok(res, await tech.performAction(authOf(req).userId, String(req.params.id), action, reason, lat != null && lng != null ? { lat, lng } : undefined, { code, photos }));
     },
   );
 }
+
+/** At the door: send the customer the 4-digit code needed to start the work. */
+technicianRouter.post('/jobs/:id/start-code', async (req, res) => {
+  ok(res, await tech.requestStartCode(authOf(req).userId, String(req.params.id)));
+});
+
+// ─── Security deposit ────────────────────────────────────────────────────
+
+const ownTechId = async (userId: string) => (await tech.technicianOf(userId)).id;
+
+technicianRouter.get('/deposit', async (req, res) => {
+  ok(res, await deposit.depositStatus(await ownTechId(authOf(req).userId)));
+});
+
+technicianRouter.post('/deposit/order', async (req, res) => {
+  ok(res, await deposit.createDepositOrder(authOf(req).userId));
+});
+
+technicianRouter.post(
+  '/deposit/verify',
+  validate(z.object({ razorpay_order_id: z.string().min(1).max(64), razorpay_payment_id: z.string().min(1).max(64), razorpay_signature: z.string().min(1).max(256) })),
+  async (req, res) => {
+    ok(res, await deposit.verifyDepositPayment(authOf(req).userId, req.body));
+  },
+);
+
+technicianRouter.post('/deposit/sync', validate(z.object({ orderId: z.string().min(1).max(64) })), async (req, res) => {
+  ok(res, await deposit.syncDepositOrder(authOf(req).userId, req.body.orderId));
+});
 
 technicianRouter.put('/jobs/:id/notes', validate(z.object({ notes: z.string().trim().max(500) })), async (req, res) => {
   ok(res, await tech.saveNotes(authOf(req).userId, String(req.params.id), req.body.notes));

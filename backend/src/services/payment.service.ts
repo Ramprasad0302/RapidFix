@@ -40,7 +40,7 @@ export const ONLINE_CHARGE = { type: 'CHARGE', status: 'SUCCESS', provider: 'raz
 /** Unpaid "pay online" bookings are cancelled after this long. */
 export const UNPAID_BOOKING_TTL_MS = 30 * 60_000;
 
-async function razorpay<T>(method: 'GET' | 'POST', path: string, body?: unknown): Promise<T> {
+export async function razorpay<T>(method: 'GET' | 'POST', path: string, body?: unknown): Promise<T> {
   const res = await fetch(`https://api.razorpay.com/v1${path}`, {
     method,
     headers: {
@@ -412,7 +412,14 @@ export async function handleRazorpayWebhook(rawBody: Buffer, signature: string |
   }
   if ((event.event === 'payment.captured' || event.event === 'order.paid') && pay) {
     const payment = await prisma.payment.findUnique({ where: { razorpayOrderId: pay.order_id } });
-    if (!payment) return { handled: false }; // e.g. a payment link's own order — handled by payment_link.paid
+    if (!payment) {
+      // A technician's security deposit (its order notes say so).
+      if (event.event === 'payment.captured' && pay.order_id) {
+        const { depositFromWebhook } = await import('./deposit.service');
+        if (await depositFromWebhook({ id: pay.id, order_id: pay.order_id, amount: pay.amount })) return { handled: true };
+      }
+      return { handled: false }; // e.g. a payment link's own order — handled by payment_link.paid
+    }
     await recordOnlinePayment(payment.bookingId, { paymentId: pay.id, amount: pay.amount, raw: event });
     return { handled: true };
   }

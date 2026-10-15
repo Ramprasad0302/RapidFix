@@ -103,6 +103,8 @@ export async function bookingDetail(id: string): Promise<AdminBookingDetailDto> 
       spareParts: { orderBy: { createdAt: 'asc' } },
       complaints: { include: complaintInclude, orderBy: { createdAt: 'desc' } },
       review: true,
+      warrantyOf: { select: { id: true, code: true } },
+      warrantyClaims: { select: { id: true, code: true, status: true, warrantyReassigned: true, warrantyPenalty: true, createdAt: true }, orderBy: { createdAt: 'desc' } },
     },
   });
   if (!b) throw AppError.notFound('Booking not found', 'BOOKING_NOT_FOUND');
@@ -128,6 +130,9 @@ export async function bookingDetail(id: string): Promise<AdminBookingDetailDto> 
     review: b.review ? { rating: b.review.rating, comment: b.review.comment } : null,
     timeline: buildTimeline('customer', b.status, b.statusHistory, b.createdAt),
     cancellationReason: b.cancellationReason,
+    completionPhotos: Array.isArray(b.completionPhotos) ? (b.completionPhotos as string[]) : [],
+    warranty: b.warrantyOf ? { originalBookingId: b.warrantyOf.id, originalCode: b.warrantyOf.code ?? '', deadline: b.warrantyDeadline?.toISOString() ?? null, reassigned: b.warrantyReassigned } : null,
+    warrantyClaims: b.warrantyClaims.map((c) => ({ id: c.id, code: c.code ?? '', status: c.status, reassigned: c.warrantyReassigned, penalty: c.warrantyPenalty, createdAt: c.createdAt.toISOString() })),
     canCancel: canTransition(b.status, B.ADMIN_CANCELLED),
     canAssign: [B.SEARCHING, B.TECHNICIAN_ASSIGNED, B.TECHNICIAN_ACCEPTED, B.TECHNICIAN_EN_ROUTE].includes(b.status as never),
     canResolveDispute: b.status === B.DISPUTED,

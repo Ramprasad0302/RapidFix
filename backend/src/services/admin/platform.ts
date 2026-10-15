@@ -240,6 +240,12 @@ const SETTINGS: Record<string, { description: string; schema: z.ZodType; default
     schema: z.number().int().min(0).max(1440),
     default: 30,
   },
+  'warranty.days': { description: 'Days after a completed job that the customer can ask for a free repair (0 = no warranty)', schema: z.number().int().min(0).max(90), default: 10 },
+  'warranty.responseHours': {
+    description: 'Hours the original technician has to finish a warranty repair before it goes to another technician (paid from their deposit)',
+    schema: z.number().int().min(1).max(168),
+    default: 24,
+  },
   'dispatch.searchRadiusKm': { description: 'Maximum distance for automatic assignment', schema: z.number().min(1).max(50), default: 15 },
   'dispatch.weights': {
     description: 'Ranking weights (skill, distance, rating, workload)',

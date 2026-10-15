@@ -10,6 +10,7 @@ import { Dialog } from '../../../components/Dialog';
 import { ErrorState, Skeleton } from '../../../components/States';
 import { Pill, StatusBadge } from '../../../components/StatusBadge';
 import { mediaUrl } from '../../../lib/api';
+import { PhotoStrip } from '../../../components/PhotoPicker';
 import { adminModulesApi, bookingApi, type BookingGroup } from '../../../lib/endpoints';
 import { addressLines, formatDate, formatSchedule, formatTime } from '../../../lib/format';
 import { useBookingRoom } from '../../../lib/socket';
@@ -199,6 +200,46 @@ export function BookingDrawer({ id }: { id: string }) {
           </Button>
         )}
       </div>
+
+      {b.warranty && (
+        <p className="mt-4 rounded-xl bg-amber-50 px-3.5 py-2.5 text-sm text-amber-900">
+          <b>Free warranty repair</b> of{' '}
+          <Link to={`/admin/bookings?id=${b.warranty.originalBookingId}`} className="font-semibold text-fixora-blue">
+            {b.warranty.originalCode}
+          </Link>
+          .{' '}
+          {b.warranty.reassigned
+            ? 'The original technician missed the deadline or declined — another technician is doing it, paid from their deposit.'
+            : b.warranty.deadline
+              ? `Original technician must finish by ${formatDate(b.warranty.deadline)}, ${formatTime(b.warranty.deadline)}.`
+              : ''}
+        </p>
+      )}
+
+      {b.completionPhotos.length > 0 && (
+        <Section title="Photos of the finished work">
+          <PhotoStrip photos={b.completionPhotos} alt="Finished work" />
+        </Section>
+      )}
+
+      {b.warrantyClaims.length > 0 && (
+        <Section title="Warranty repairs">
+          <ul className="flex flex-col gap-2 text-sm">
+            {b.warrantyClaims.map((c) => (
+              <li key={c.id} className="flex flex-wrap items-center justify-between gap-2">
+                <Link to={`/admin/bookings?id=${c.id}`} className="font-semibold text-fixora-blue">
+                  {c.code}
+                </Link>
+                <span className="text-slate-600">
+                  {humanize(c.status)}
+                  {c.reassigned ? ' · given to another technician' : ''}
+                  {c.penalty != null ? ` · ${formatINR(c.penalty)} from deposit` : ''}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </Section>
+      )}
 
       <Section title="Schedule & address">
         <Facts
