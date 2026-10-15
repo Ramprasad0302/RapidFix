@@ -214,7 +214,7 @@ describe('Razorpay', () => {
   it('order → verified checkout credits the technician; forged signatures are rejected', async () => {
     const id = await payable();
     const fetchMock = vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response(JSON.stringify({ id: 'order_TEST123' }), { status: 200 }));
-    const order = await request().post(`${API}/customer/bookings/${id}/payment/razorpay-order`).set(bearer(customer.token)).send({}).expect(200);
+    const order = await request().post(`${API}/customer/bookings/${id}/payment/razorpay-order`).set(bearer(customer.token)).send({ acceptedTerms: true }).expect(200);
     expect(order.body.data).toMatchObject({ orderId: 'order_TEST123', keyId: 'rzp_test_fixora', amount: 39_900 });
     expect(fetchMock).toHaveBeenCalledOnce();
 
@@ -237,7 +237,7 @@ describe('Razorpay', () => {
   it('webhook is signature-checked and idempotent', async () => {
     const id = await payable();
     vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response(JSON.stringify({ id: 'order_WH1' }), { status: 200 }));
-    await request().post(`${API}/customer/bookings/${id}/payment/razorpay-order`).set(bearer(customer.token)).send({}).expect(200);
+    await request().post(`${API}/customer/bookings/${id}/payment/razorpay-order`).set(bearer(customer.token)).send({ acceptedTerms: true }).expect(200);
 
     const body = JSON.stringify({ event: 'payment.captured', payload: { payment: { entity: { id: 'pay_WH1', order_id: 'order_WH1', amount: 39_900, status: 'captured' } } } });
     await request().post(`${API}/payments/razorpay/webhook`).set('Content-Type', 'application/json').set('X-Razorpay-Signature', 'bad').send(body).expect(401);

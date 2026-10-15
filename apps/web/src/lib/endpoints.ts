@@ -194,8 +194,9 @@ export const customerApi = {
   deleteAddress: (id: string) => unwrap<{ deleted: boolean }>(api.delete(`/customer/addresses/${id}`)),
   syncPayment: (id: string) => unwrap<BookingDetailDto>(api.post(`/customer/bookings/${id}/payment/sync`)),
   payLater: (id: string) => unwrap<BookingDetailDto>(api.post(`/customer/bookings/${id}/payment/pay-later`)),
-  upiLink: (id: string) => unwrap<PaymentLinkDto>(api.post(`/customer/bookings/${id}/payment/upi-link`)),
-  razorpayOrder: (id: string) => unwrap<RazorpayOrderDto>(api.post(`/customer/bookings/${id}/payment/razorpay-order`)),
+  upiLink: (id: string) => unwrap<PaymentLinkDto>(api.post(`/customer/bookings/${id}/payment/upi-link`, { acceptedTerms: true })),
+  /** Only after the customer ticked the platform / belongings agreement. */
+  razorpayOrder: (id: string) => unwrap<RazorpayOrderDto>(api.post(`/customer/bookings/${id}/payment/razorpay-order`, { acceptedTerms: true })),
   razorpayVerify: (id: string, body: { razorpay_order_id: string; razorpay_payment_id: string; razorpay_signature: string }) =>
     unwrap<BookingDetailDto>(api.post(`/customer/bookings/${id}/payment/razorpay-verify`, body)),
   respondCharge: (id: string, chargeId: string, decision: 'approve' | 'reject') =>

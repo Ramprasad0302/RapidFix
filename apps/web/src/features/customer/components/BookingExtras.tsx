@@ -11,6 +11,7 @@ import { formatDate, formatTime } from '../../../lib/format';
 import { onNativeEvent } from '../../../lib/nativeApp';
 import { clearPaymentAttempt, markPaymentAttempt, PAYMENT_CHECKING, payWithRazorpay, preloadCheckout, recentPaymentAttempt } from '../../../lib/razorpay';
 import { toast } from '../../../store/toast';
+import { PlatformAgreement } from './PlatformAgreement';
 
 const INVOICE_STATUSES = ['SERVICE_COMPLETED', 'PAYMENT_PENDING', 'PAYMENT_COMPLETED', 'REFUNDED', 'DISPUTED'];
 
@@ -154,12 +155,15 @@ export function PaymentCard({ b }: { b: BookingDetailDto }) {
   const pay = useMutation(payOnline('any'));
   const upi = useMutation(payOnline('upi'));
   const busy = pay.isPending || upi.isPending;
+  // Mandatory before paying: RapidFix is only a platform; the customer is responsible for their belongings.
+  const [agreed, setAgreed] = useState(false);
   const payButtons = (
     <>
-      <Button size="lg" fullWidth className="mt-4" loading={upi.isPending} disabled={pay.isPending} onClick={() => upi.mutate()} leftIcon={<Smartphone className="size-5" />}>
+      <PlatformAgreement agreed={agreed} onChange={setAgreed} action="payment" className="mt-4" />
+      <Button size="lg" fullWidth className="mt-4" loading={upi.isPending} disabled={pay.isPending || !agreed} onClick={() => upi.mutate()} leftIcon={<Smartphone className="size-5" />}>
         PhonePe / Google Pay / UPI
       </Button>
-      <Button size="lg" variant="outline" fullWidth className="mt-2.5" loading={pay.isPending} disabled={upi.isPending} onClick={() => pay.mutate()} leftIcon={<CreditCard className="size-5" />}>
+      <Button size="lg" variant="outline" fullWidth className="mt-2.5" loading={pay.isPending} disabled={upi.isPending || !agreed} onClick={() => pay.mutate()} leftIcon={<CreditCard className="size-5" />}>
         Card, net banking or wallet
       </Button>
     </>
@@ -189,7 +193,7 @@ export function PaymentCard({ b }: { b: BookingDetailDto }) {
         )}
         {payButtons}
         {!advanceOnly && (
-          <Button size="lg" variant="ghost" fullWidth className="mt-2.5" loading={later.isPending} disabled={busy} onClick={() => later.mutate()} leftIcon={<Banknote className="size-5" />}>
+          <Button size="lg" variant="ghost" fullWidth className="mt-2.5" loading={later.isPending} disabled={busy || !agreed} onClick={() => later.mutate()} leftIcon={<Banknote className="size-5" />}>
             Pay only the advance now
           </Button>
         )}

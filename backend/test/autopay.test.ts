@@ -75,7 +75,9 @@ const wallet = () => request().get(`${API}/technician/wallet`).set(bearer(tech.t
 
 async function payAtBooking(id: string, orderId = 'order_PRE1', paymentId = 'pay_PRE1') {
   fakeRazorpay({ 'POST /orders': { id: orderId } });
-  const order = await request().post(`${API}/customer/bookings/${id}/payment/razorpay-order`).set(bearer(customer.token)).send({}).expect(200);
+  // The payment agreement (platform only; own belongings) must be ticked first.
+  await request().post(`${API}/customer/bookings/${id}/payment/razorpay-order`).set(bearer(customer.token)).send({}).expect(400);
+  const order = await request().post(`${API}/customer/bookings/${id}/payment/razorpay-order`).set(bearer(customer.token)).send({ acceptedTerms: true }).expect(200);
   expect(order.body.data.amount).toBe(39_900);
   return request()
     .post(`${API}/customer/bookings/${id}/payment/razorpay-verify`)
@@ -148,13 +150,13 @@ describe('pay online at booking', () => {
       'GET /payment_links?': { payment_links: [] },
       'POST /payment_links': { id: 'plink_2', short_url: 'https://rzp.io/i/upi', status: 'created', amount: 39_900, expire_by: 2_000_000_000, notes: { bookingId: b.id } },
     });
-    const link = await request().post(`${API}/customer/bookings/${b.id}/payment/upi-link`).set(bearer(customer.token)).send({}).expect(200);
+    const link = await request().post(`${API}/customer/bookings/${b.id}/payment/upi-link`).set(bearer(customer.token)).send({ acceptedTerms: true }).expect(200);
     expect(link.body.data).toMatchObject({ linkId: 'plink_2', shortUrl: 'https://rzp.io/i/upi', amount: 39_900 });
     expect(calls.find((c) => c.method === 'POST')?.body).toMatchObject({ amount: 39_900, notes: { bookingId: b.id }, callback_method: 'get' });
 
     // Someone else's booking: no link.
     const other = await otpLogin('9000000002');
-    await request().post(`${API}/customer/bookings/${b.id}/payment/upi-link`).set(bearer(other.token)).send({}).expect(404);
+    await request().post(`${API}/customer/bookings/${b.id}/payment/upi-link`).set(bearer(other.token)).send({ acceptedTerms: true }).expect(404);
 
     fakeRazorpay({
       'GET /payment_links?': { payment_links: [{ id: 'plink_2', short_url: '', status: 'paid', amount: 39_900, notes: { bookingId: b.id } }] },
@@ -185,7 +187,7 @@ describe('pay online at booking', () => {
   it('an unpaid online booking expires; a payment Razorpay did take is honoured instead', async () => {
     const unpaid = await book('RAZORPAY');
     fakeRazorpay({ 'POST /orders': { id: 'order_X' } });
-    await request().post(`${API}/customer/bookings/${unpaid.id}/payment/razorpay-order`).set(bearer(customer.token)).send({}).expect(200);
+    await request().post(`${API}/customer/bookings/${unpaid.id}/payment/razorpay-order`).set(bearer(customer.token)).send({ acceptedTerms: true }).expect(200);
     await prisma.booking.update({ where: { id: unpaid.id }, data: { createdAt: new Date(Date.now() - UNPAID_BOOKING_TTL_MS - 60_000) } });
 
     // Razorpay says the customer did pay (the app closed before confirming): the booking goes ahead.
@@ -313,7 +315,7 @@ describe('₹100 advance on every booking', () => {
     expect(await dispatchBooking(b.id)).toBe('skipped');
 
     fakeRazorpay({ 'POST /orders': { id: 'order_ADV' } });
-    const order = await request().post(`${API}/customer/bookings/${b.id}/payment/razorpay-order`).set(bearer(customer.token)).send({}).expect(200);
+    const order = await request().post(`${API}/customer/bookings/${b.id}/payment/razorpay-order`).set(bearer(customer.token)).send({ acceptedTerms: true }).expect(200);
     expect(order.body.data.amount).toBe(10_000);
     const paid = await request()
       .post(`${API}/customer/bookings/${b.id}/payment/razorpay-verify`)
@@ -339,7 +341,7 @@ describe('₹100 advance on every booking', () => {
     expect(switched.body.data).toMatchObject({ status: 'PENDING', paymentMethod: 'CASH', payNow: 10_000 });
 
     fakeRazorpay({ 'POST /orders': { id: 'order_ADV2' } });
-    await request().post(`${API}/customer/bookings/${full.id}/payment/razorpay-order`).set(bearer(customer.token)).send({}).expect(200);
+    await request().post(`${API}/customer/bookings/${full.id}/payment/razorpay-order`).set(bearer(customer.token)).send({ acceptedTerms: true }).expect(200);
     await request()
       .post(`${API}/customer/bookings/${full.id}/payment/razorpay-verify`)
       .set(bearer(customer.token))
@@ -363,7 +365,7 @@ describe('fast confirmation and nearest technician first', () => {
   async function openAdvanceOrder(orderId: string) {
     const b = await book('CASH');
     fakeRazorpay({ 'POST /orders': { id: orderId } });
-    await request().post(`${API}/customer/bookings/${b.id}/payment/razorpay-order`).set(bearer(customer.token)).send({}).expect(200);
+    await request().post(`${API}/customer/bookings/${b.id}/payment/razorpay-order`).set(bearer(customer.token)).send({ acceptedTerms: true }).expect(200);
     return b.id as string;
   }
 

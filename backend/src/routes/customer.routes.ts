@@ -232,12 +232,19 @@ customerRouter.post('/bookings/:id/payment/sync', async (req, res) => {
   ok(res, await bookings.getCustomerBooking(customerId, String(req.params.id)));
 });
 
-customerRouter.post('/bookings/:id/payment/upi-link', async (req, res) => {
-  ok(res, await payments.createCustomerPayLink((await customerOf(req)).customerId, String(req.params.id)));
+/** Mandatory before paying: RapidFix is only a platform; the customer is responsible for their belongings. */
+const payAgreement = z.object({ acceptedTerms: z.literal(true, { error: 'Please tick the agreement before making the payment' }) });
+
+customerRouter.post('/bookings/:id/payment/upi-link', validate(payAgreement), async (req, res) => {
+  const link = await payments.createCustomerPayLink((await customerOf(req)).customerId, String(req.params.id));
+  await bookings.recordAgreement(String(req.params.id));
+  ok(res, link);
 });
 
-customerRouter.post('/bookings/:id/payment/razorpay-order', async (req, res) => {
-  ok(res, await payments.createRazorpayOrder((await customerOf(req)).customerId, String(req.params.id)));
+customerRouter.post('/bookings/:id/payment/razorpay-order', validate(payAgreement), async (req, res) => {
+  const order = await payments.createRazorpayOrder((await customerOf(req)).customerId, String(req.params.id));
+  await bookings.recordAgreement(String(req.params.id));
+  ok(res, order);
 });
 
 customerRouter.post(

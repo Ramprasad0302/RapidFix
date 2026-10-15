@@ -490,6 +490,11 @@ async function findOwned(customerId: string, id: string) {
   return booking;
 }
 
+/** Customer ticked the platform / belongings agreement again (at payment). Called after ownership was checked. */
+export async function recordAgreement(bookingId: string) {
+  await prisma.booking.update({ where: { id: bookingId }, data: { customerAgreedAt: new Date() } });
+}
+
 export async function getCustomerBooking(customerId: string, id: string) {
   return toCustomerDetail(await findOwned(customerId, id), await warrantyDaysSetting());
 }
