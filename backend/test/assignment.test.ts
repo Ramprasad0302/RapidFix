@@ -55,7 +55,7 @@ async function newBooking(timeSlot?: string) {
   const res = await request()
     .post(`${API}/customer/bookings`)
     .set(bearer(customerToken))
-    .send({ serviceId, scheduleType: 'NOW', address: sampleAddress, ...(timeSlot && { timeSlot }) })
+    .send({ acceptedTerms: true, serviceId, scheduleType: 'NOW', address: sampleAddress, ...(timeSlot && { timeSlot }) })
     .expect(201);
   return res.body.data.id as string;
 }
@@ -103,7 +103,7 @@ describe('TechnicianAssignmentService', () => {
     const v = await request()
       .post(`${API}/customer/bookings`)
       .set(bearer(customerToken))
-      .send({ serviceId: visit.id, scheduleType: 'NOW', address: sampleAddress })
+      .send({ acceptedTerms: true, serviceId: visit.id, scheduleType: 'NOW', address: sampleAddress })
       .expect(201);
     expect(await dispatchBooking(v.body.data.id)).toBe('offered');
     expect((await bookingOf(v.body.data.id)).technicianId).toBe(near.techId);

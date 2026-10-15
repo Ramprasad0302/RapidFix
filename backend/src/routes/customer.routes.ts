@@ -171,6 +171,8 @@ const createSchema = scheduleSchema
     saveAddress: z.boolean().default(true),
     couponCode: z.string().trim().max(32).optional(),
     paymentMethod: z.enum(['CASH', 'UPI', 'RAZORPAY']).default('CASH'),
+    /** Mandatory: RapidFix is only a platform; the customer looks after their own belongings during the visit. */
+    acceptedTerms: z.literal(true, { error: 'Please accept the booking terms to continue' }),
   })
   .refine((b) => !!b.addressId !== !!b.address, { message: 'Choose a saved address or add a new one', path: ['address'] })
   .refine((b) => b.scheduleType === 'NOW' || (b.date && b.timeSlot), { message: 'Choose a date and time slot', path: ['timeSlot'] });

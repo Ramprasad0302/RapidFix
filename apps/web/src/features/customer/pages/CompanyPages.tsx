@@ -293,7 +293,8 @@ function terms(email: string, phone: string): Clause[] {
       title: '2. What RapidFix does',
       body: [
         'RapidFix is a technology platform that connects customers with independent, verified service professionals ("Partners" or "Technicians") for home services such as AC, electrical, plumbing, carpentry, painting, cleaning, appliance repair, CCTV, RO purifier, pest control and computer services.',
-        'Partners are independent professionals, not employees of RapidFix. RapidFix verifies partners, facilitates bookings, payments and support, and works to resolve issues, but the service itself is performed by the partner.',
+        'Partners are independent professionals, not employees, agents or representatives of RapidFix. RapidFix verifies partners, facilitates bookings, payments and support, and works to resolve issues, but the service itself is performed by the partner.',
+        'RapidFix is only an intermediary platform connecting customers and partners. RapidFix does not itself provide the services, does not supervise partners at your premises, and does not take custody of your home, belongings or property at any time.',
       ],
     },
     {
@@ -343,7 +344,8 @@ function terms(email: string, phone: string): Clause[] {
       id: 'warranty',
       title: '8. Service warranty',
       body: [
-        'Many services include a service warranty (shown on the service page). If the same issue recurs within the warranty period due to the work performed, contact support and we will arrange a free re-visit.',
+        'Completed and paid services carry a 10-day service warranty from the date of completion. If the same issue recurs within 10 days due to the work performed, request a free repair from the booking in the app.',
+        'A warranty repair is first assigned to the partner who did the original work, who must complete it within 24 hours. If they do not, it is assigned to another partner. Warranty repairs are free for you, except for new spare parts or additional work you approve in the app.',
         'The warranty covers workmanship only. It does not cover spare parts supplied by you, new or unrelated faults, misuse, damage by third parties, power fluctuations, or natural wear and tear. Manufacturer warranties on parts are as provided by the manufacturer.',
       ],
     },
@@ -352,24 +354,39 @@ function terms(email: string, phone: string): Clause[] {
       title: '9. Your responsibilities',
       body: [
         'Provide safe access to the place of service, a working power/water supply where needed, and accurate information about the problem.',
-        'Keep valuables secure, supervise children and pets, and be present (or have an adult present) during the service.',
+        'Be present (or have a responsible adult present) throughout the service, and supervise children and pets.',
+        'Share the 4-digit start code shown in your app with the partner only after they have arrived at your place. The partner cannot start the service without it.',
         'Treat partners with respect. Abusive, unsafe or discriminatory behaviour towards partners may lead to suspension of your account.',
         'Do not ask partners to work outside the Platform or pay them outside the app for platform bookings; such arrangements are not covered by our support, warranty or protections.',
       ],
     },
     {
+      id: 'belongings',
+      title: '10. Your belongings & safety during visits (mandatory)',
+      body: [
+        'By booking a service you expressly agree to the following, which are mandatory conditions of every booking:',
+        '(a) RapidFix is only a platform that connects you with independent partners. The partner who visits your home or premises is not an employee or agent of RapidFix.',
+        '(b) You alone are responsible for the safety and security of your home, premises and belongings — including cash, jewellery, valuables, electronics, documents and personal items — before, during and after the visit. Please keep valuables locked away and out of reach, and do not leave the partner unattended.',
+        '(c) RapidFix is not responsible or liable for any loss, theft, misplacement of or damage to your belongings, property or premises during or after a visit, or for any act or omission of a partner at your premises.',
+        '(d) Any such matter is between you and the partner. You may report it to the police and to RapidFix support; RapidFix will share the booking and partner details it holds with you and with the authorities as permitted by law, and may suspend or remove the partner from the Platform, but this does not make RapidFix liable.',
+        'You confirm acceptance of these points by ticking the agreement box before each booking. A booking cannot be placed without this acceptance.',
+      ],
+    },
+    {
       id: 'partners',
-      title: '10. Terms for partners (technicians)',
+      title: '11. Terms for partners (technicians)',
       body: [
         'Partners must be at least 18, provide genuine identity and skill documents, and be approved by RapidFix before receiving jobs. RapidFix may verify documents and background details.',
         'Partners decide when they are online and which offers to accept, must arrive on time, behave professionally, follow safety practices, and raise any extra work or parts in the app before charging for them.',
         'RapidFix charges a commission on each completed job as shown in the partner app. Earnings are credited to the partner wallet and paid out to the registered bank account or UPI ID.',
+        'When enabled by RapidFix, partners must pay a refundable security deposit (currently ₹3,000) before going online. If a partner does not complete a warranty repair of their own work within 24 hours, the amount paid to the partner who completes it is deducted from their deposit (and wallet, if the deposit is insufficient), and the partner must top up the deposit to continue receiving jobs.',
+        'Partners must start each service only with the customer\'s 4-digit start code, upload photos of the finished work to complete it, and respect the customer\'s home and belongings at all times.',
         'Partners are responsible for their own tools, licences and applicable taxes. Repeated cancellations, poor ratings, misconduct, fraud or safety violations may lead to suspension or removal.',
       ],
     },
     {
       id: 'reviews',
-      title: '11. Ratings, reviews & content',
+      title: '12. Ratings, reviews & content',
       body: [
         'After a service, you may rate and review the partner. Reviews must be honest and based on your own experience. RapidFix may hide reviews that are abusive, fake, contain personal information or are unrelated to the service.',
         'Photos, videos and messages you share through the Platform must be lawful and related to your booking. You grant RapidFix permission to use them to provide and improve the service and to resolve disputes.',
@@ -377,28 +394,28 @@ function terms(email: string, phone: string): Clause[] {
     },
     {
       id: 'prohibited',
-      title: '12. Prohibited use',
+      title: '13. Prohibited use',
       body: [
         'You must not misuse the Platform — including creating fake bookings or accounts, harassing anyone, attempting to access other users\' data, interfering with the app or its security, scraping data, or using the Platform for any unlawful purpose.',
       ],
     },
     {
       id: 'liability',
-      title: '13. Liability',
+      title: '14. Liability',
       body: [
-        'RapidFix acts as an intermediary. While we verify partners and work hard to ensure good service, we are not liable for the acts or omissions of independent partners, except as required by applicable law.',
+        'RapidFix acts only as an intermediary platform. While we verify partners and work hard to ensure good service, we are not liable for the acts or omissions of independent partners, including any loss, theft or damage to your belongings or property, except as required by applicable law.',
         'To the maximum extent permitted by law, RapidFix\'s total liability for any claim relating to a booking is limited to the amount you paid for that booking. RapidFix is not liable for indirect or consequential losses.',
         'If something goes wrong, raise a complaint in the app within 7 days of the service. Our team will investigate fairly and may offer a re-visit, refund or other remedy.',
       ],
     },
     {
       id: 'privacy',
-      title: '14. Privacy',
+      title: '15. Privacy',
       body: ['We collect and use personal information as described in our Privacy Policy. You can delete your account at any time from the app or at rapidfix.in/delete-account.'],
     },
     {
       id: 'changes',
-      title: '15. Suspension, termination & changes',
+      title: '16. Suspension, termination & changes',
       body: [
         'You may stop using the Platform or delete your account at any time. RapidFix may suspend or terminate access for breach of these Terms, fraud or safety concerns.',
         'We may update these Terms from time to time. Material changes will be notified in the app. Continued use after changes means you accept the updated Terms.',
@@ -406,14 +423,14 @@ function terms(email: string, phone: string): Clause[] {
     },
     {
       id: 'law',
-      title: '16. Governing law & disputes',
+      title: '17. Governing law & disputes',
       body: [
         'These Terms are governed by the laws of India. Disputes will first be addressed through our support and grievance process; unresolved disputes are subject to the exclusive jurisdiction of the courts of West Godavari district, Andhra Pradesh.',
       ],
     },
     {
       id: 'contact',
-      title: '17. Contact & grievances',
+      title: '18. Contact & grievances',
       body: [
         <>
           For questions, complaints or grievances, contact our support team at{' '}
@@ -442,7 +459,7 @@ export function TermsPage() {
           <p className="text-xs font-bold tracking-[0.2em] text-fixora-cyan uppercase">Legal</p>
           <h1 className="mt-2 text-4xl font-extrabold tracking-tight lg:text-5xl">Terms &amp; Conditions</h1>
           <p className="mt-3 max-w-2xl text-white/75">Please read these terms carefully. They explain how RapidFix works for customers and partners, and your rights and responsibilities.</p>
-          <p className="mt-4 text-sm text-white/60">Last updated: 1 October 2026</p>
+          <p className="mt-4 text-sm text-white/60">Last updated: 15 October 2026</p>
         </div>
       </header>
       <div className="mx-auto grid max-w-7xl gap-10 px-5 py-10 lg:grid-cols-[260px_1fr] lg:px-8 lg:py-14">

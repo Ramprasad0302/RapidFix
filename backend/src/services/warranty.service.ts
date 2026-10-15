@@ -91,6 +91,7 @@ export async function raiseWarrantyClaim(userId: string, bookingId: string, inpu
         serviceCharge: 0,
         totalAmount: 0,
         paymentMethod: 'CASH',
+        customerAgreedAt: now,
         warrantyOfId: parent.id,
         warrantyTechnicianId: parent.technician!.id,
         warrantyDeadline: deadline,

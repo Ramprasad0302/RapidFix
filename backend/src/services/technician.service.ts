@@ -303,7 +303,7 @@ const ACTION_TARGET: Record<TechnicianJobAction, BookingStatus> = {
 const CUSTOMER_NOTICE: Partial<Record<TechnicianJobAction, (tech: string, service: string) => { type: string; title: string; body: string }>> = {
   ACCEPT: (t, s) => ({ type: 'TECHNICIAN_ACCEPTED', title: 'Technician assigned', body: `${t} accepted your ${s} booking.` }),
   EN_ROUTE: (t) => ({ type: 'TECHNICIAN_EN_ROUTE', title: 'Technician on the way', body: `${t} is heading to your location.` }),
-  ARRIVED: (t) => ({ type: 'TECHNICIAN_ARRIVED', title: 'Technician arrived', body: `${t} has arrived at your address.` }),
+  ARRIVED: (t) => ({ type: 'TECHNICIAN_ARRIVED', title: 'Technician arrived', body: `${t} has arrived at your address. Please keep your valuables safe and stay present — you are responsible for your belongings.` }),
   START: (_t, s) => ({ type: 'SERVICE_STARTED', title: 'Service started', body: `Work on your ${s} has started.` }),
   COMPLETE: (_t, s) => ({ type: 'SERVICE_COMPLETED', title: 'Service completed', body: `Your ${s} is complete.` }),
 };

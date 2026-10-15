@@ -48,7 +48,7 @@ beforeEach(async () => {
 afterAll(() => prisma.$disconnect());
 
 async function startedJob() {
-  const res = await request().post(`${API}/customer/bookings`).set(bearer(customer.token)).send({ serviceId, scheduleType: 'NOW', address: sampleAddress }).expect(201);
+  const res = await request().post(`${API}/customer/bookings`).set(bearer(customer.token)).send({ acceptedTerms: true, serviceId, scheduleType: 'NOW', address: sampleAddress }).expect(201);
   const id = res.body.data.id as string;
   expect(await dispatchBooking(id)).toBe('offered');
   for (const a of ['accept', 'en-route', 'arrived', 'start']) await jobAction(id, a, tech.token).expect(200);
@@ -120,7 +120,7 @@ describe('spare parts bought by the technician', () => {
   });
 
   it('only the assigned technician, only during the job, only valid amounts and photos', async () => {
-    const res = await request().post(`${API}/customer/bookings`).set(bearer(customer.token)).send({ serviceId, scheduleType: 'NOW', address: sampleAddress }).expect(201);
+    const res = await request().post(`${API}/customer/bookings`).set(bearer(customer.token)).send({ acceptedTerms: true, serviceId, scheduleType: 'NOW', address: sampleAddress }).expect(201);
     const id = res.body.data.id as string;
     await dispatchBooking(id);
     await request().post(`${API}/technician/jobs/${id}/accept`).set(bearer(tech.token)).send({}).expect(200);

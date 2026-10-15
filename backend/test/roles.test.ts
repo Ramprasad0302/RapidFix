@@ -73,7 +73,7 @@ describe('admin role management', () => {
     await request()
       .post(`${API}/customer/bookings`)
       .set(bearer(customer.token))
-      .send({ serviceId: service.id, scheduleType: 'NOW', address: sampleAddress })
+      .send({ acceptedTerms: true, serviceId: service.id, scheduleType: 'NOW', address: sampleAddress })
       .expect(201);
     expect((await changeRole(admin.token, customer.user.id, 'TECHNICIAN').expect(409)).body.code).toBe('ACTIVE_BOOKINGS');
   });

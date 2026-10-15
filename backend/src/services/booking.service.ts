@@ -410,6 +410,8 @@ export async function createBooking(customerId: string, userId: string, input: C
         taxAmount: breakdown.tax,
         totalAmount: breakdown.total,
         paymentMethod: input.paymentMethod,
+        // Checked on the booking screen (required by the route).
+        customerAgreedAt: new Date(),
         items: {
           create: [
             { type: 'SERVICE', name: service.name, unitPrice: service.basePrice, amount: service.basePrice },

@@ -112,6 +112,7 @@ describe('Start-up catalogue upkeep', () => {
     expect(norm(migration('20261007120000_franchises'))).toBe(norm(startupSql.franchises));
     expect(norm(migration('20261007150000_technician_kyc'))).toBe(norm(startupSql.technicianKyc));
     expect(norm(migration('20261015120000_deposit_warranty'))).toBe(norm(startupSql.depositWarranty));
+    expect(norm(migration('20261015180000_customer_agreement'))).toBe(norm(startupSql.customerAgreement));
     expect(norm(migration('20261008090000_spare_parts'))).toBe(norm(startupSql.spareParts));
     expect(norm(migration('20261008140000_private_files'))).toBe(norm(startupSql.privateFiles));
   });
@@ -143,6 +144,12 @@ describe('Start-up catalogue upkeep', () => {
     await prisma.$executeRawUnsafe('DROP TABLE `deposit_transactions`');
     expect(await applyIdempotent(startupSql.depositWarranty)).toBe(7); // 2 columns, table, 2 indexes, 2 foreign keys
     expect(await applyIdempotent(startupSql.depositWarranty)).toBe(0);
+  });
+
+  it('adds the customer agreement column once, then skips it', async () => {
+    await prisma.$executeRawUnsafe('ALTER TABLE `bookings` DROP COLUMN `customerAgreedAt`');
+    expect(await applyIdempotent(startupSql.customerAgreement)).toBe(1);
+    expect(await applyIdempotent(startupSql.customerAgreement)).toBe(0);
   });
 
   it('adds the technician KYC columns once, then skips them', async () => {

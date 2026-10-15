@@ -23,6 +23,10 @@ import { toast } from '../../../store/toast';
 import { MobileShell } from '../CustomerTabsLayout';
 import { AdditionalChargesCard, InvoiceLink, PaymentCard, ReportIssueButton, ReviewCard } from '../components/BookingExtras';
 import { ScheduleFields, type ScheduleValue } from '../components/ScheduleFields';
+import { PLATFORM_NOTE_POINTS } from '../platformNote';
+
+/** Technician is coming or at your place. */
+const VISIT_STATUSES: string[] = ['TECHNICIAN_ACCEPTED', 'TECHNICIAN_EN_ROUTE', 'TECHNICIAN_ARRIVED', 'SERVICE_STARTED', 'ADDITIONAL_CHARGE_REQUESTED', 'ADDITIONAL_CHARGE_APPROVED'];
 
 const CANCEL_REASONS = ['Booked by mistake', 'Found another service', 'Change of plans', 'Price is too high', 'Technician is taking too long'];
 
@@ -117,6 +121,18 @@ function Details({ b }: { b: BookingDetailDto }) {
               </p>
               <p className="mt-1 font-mono text-4xl font-bold tracking-[0.4em] text-slate-900">{b.startCode}</p>
               <p className="mt-1 text-sm text-slate-600">Share this with {t?.name ?? 'your technician'} only when they are at your place.</p>
+            </section>
+          )}
+          {VISIT_STATUSES.includes(b.status) && (
+            <section className="mt-3 rounded-2xl border border-warning/40 bg-warning-soft p-3.5 first:mt-0">
+              <p className="flex items-center gap-2 text-sm font-semibold text-slate-900">
+                <ShieldCheck className="size-4.5 shrink-0 text-warning" aria-hidden /> Keep your belongings safe
+              </p>
+              <ul className="mt-1.5 list-disc space-y-1 pl-5 text-[13px] leading-relaxed text-slate-700">
+                {PLATFORM_NOTE_POINTS.map((p) => (
+                  <li key={p}>{p}</li>
+                ))}
+              </ul>
             </section>
           )}
           {b.warranty && (

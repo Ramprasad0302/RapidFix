@@ -161,6 +161,11 @@ CREATE TABLE \`private_files\` (
 ) DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
 `;
 
+/** Same SQL as prisma/migrations/20261015180000_customer_agreement. */
+const CUSTOMER_AGREEMENT_SQL = `-- Customer agreed to the booking terms (RapidFix is a platform; customer responsible for their belongings).
+ALTER TABLE \`bookings\` ADD COLUMN \`customerAgreedAt\` DATETIME(3) NULL;
+`;
+
 /** Same SQL as prisma/migrations/20261015120000_deposit_warranty. */
 const DEPOSIT_WARRANTY_SQL = `-- Security deposit, 10-day warranty repairs, start code and completion photos.
 -- One column per statement so the start-up upgrade (applyIdempotent) can skip each one already present.
@@ -276,6 +281,7 @@ export async function runStartupTasks() {
     ['spare parts schema', () => applyIdempotent(SPARE_PARTS_SQL)],
     ['private files table', () => applyIdempotent(PRIVATE_FILES_SQL)],
     ['deposit & warranty schema', () => applyIdempotent(DEPOSIT_WARRANTY_SQL)],
+    ['customer agreement column', () => applyIdempotent(CUSTOMER_AGREEMENT_SQL)],
     ['home address is not a live position', clearNonGpsPositions],
     ['discontinued categories', removeDiscontinuedCategories],
     ['Technician Visit services', ensureVisitServices],
@@ -290,4 +296,4 @@ export async function runStartupTasks() {
 }
 
 /** For tests: the start-up SQL must match the migration files. */
-export const startupSql = { technicianServices: TECHNICIAN_SERVICES_TABLE, chatBlocks: CHAT_BLOCKS_TABLE, franchises: FRANCHISES_SQL, technicianKyc: TECHNICIAN_KYC_SQL, spareParts: SPARE_PARTS_SQL, privateFiles: PRIVATE_FILES_SQL, depositWarranty: DEPOSIT_WARRANTY_SQL };
+export const startupSql = { technicianServices: TECHNICIAN_SERVICES_TABLE, chatBlocks: CHAT_BLOCKS_TABLE, franchises: FRANCHISES_SQL, technicianKyc: TECHNICIAN_KYC_SQL, spareParts: SPARE_PARTS_SQL, privateFiles: PRIVATE_FILES_SQL, depositWarranty: DEPOSIT_WARRANTY_SQL, customerAgreement: CUSTOMER_AGREEMENT_SQL };

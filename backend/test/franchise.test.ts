@@ -33,7 +33,7 @@ const franchiseBody = (over: Record<string, unknown> = {}) => ({
 });
 
 const book = (token: string, address: object) =>
-  request().post(`${API}/customer/bookings`).set(bearer(token)).send({ serviceId, scheduleType: 'NOW', address, paymentMethod: 'CASH' }).expect(201).then((r) => r.body.data);
+  request().post(`${API}/customer/bookings`).set(bearer(token)).send({ acceptedTerms: true, serviceId, scheduleType: 'NOW', address, paymentMethod: 'CASH' }).expect(201).then((r) => r.body.data);
 
 beforeEach(async () => {
   vi.restoreAllMocks();

@@ -21,7 +21,7 @@ const post = (path: string, token: string, body: object = {}) => request().post(
 
 async function customerBooking() {
   const customer = await otpLogin('9000000001');
-  const res = await request().post(`${API}/customer/bookings`).set(bearer(customer.token)).send({ serviceId, scheduleType: 'NOW', address: sampleAddress }).expect(201);
+  const res = await request().post(`${API}/customer/bookings`).set(bearer(customer.token)).send({ acceptedTerms: true, serviceId, scheduleType: 'NOW', address: sampleAddress }).expect(201);
   return { customer, bookingId: res.body.data.id as string };
 }
 

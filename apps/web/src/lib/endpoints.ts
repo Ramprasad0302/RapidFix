@@ -160,6 +160,8 @@ export interface CreateBookingPayload {
   timeSlot?: string;
   couponCode?: string;
   paymentMethod: 'CASH' | 'UPI' | 'RAZORPAY';
+  /** Customer accepted: RapidFix is only a platform, and they look after their own belongings. */
+  acceptedTerms: true;
 }
 
 export const customerApi = {

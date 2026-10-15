@@ -45,7 +45,7 @@ beforeEach(async () => {
 afterAll(() => prisma.$disconnect());
 
 async function bookAndAssign() {
-  const res = await request().post(`${API}/customer/bookings`).set(bearer(customer.token)).send({ serviceId, scheduleType: 'NOW', address: sampleAddress }).expect(201);
+  const res = await request().post(`${API}/customer/bookings`).set(bearer(customer.token)).send({ acceptedTerms: true, serviceId, scheduleType: 'NOW', address: sampleAddress }).expect(201);
   const id = res.body.data.id as string;
   expect(await dispatchBooking(id)).toBe('offered');
   return id;
@@ -191,7 +191,7 @@ describe('App Store review account', () => {
     const res = await request()
       .post(`${API}/customer/bookings`)
       .set(bearer(reviewer.token))
-      .send({ serviceId, scheduleType: 'NOW', address: { ...sampleAddress, latitude: 37.33, longitude: -122.03 } }) // Cupertino: outside the area
+      .send({ acceptedTerms: true, serviceId, scheduleType: 'NOW', address: { ...sampleAddress, latitude: 37.33, longitude: -122.03 } }) // Cupertino: outside the area
       .expect(201);
     expect(res.body.data).toMatchObject({ status: 'TECHNICIAN_ACCEPTED', payNow: 0 });
     const chat = await request().get(`${API}/bookings/${res.body.data.id}/messages`).set(bearer(reviewer.token)).expect(200);

@@ -542,6 +542,8 @@ model Booking {
   /// Original technician missed the deadline (or declined): another technician does it, paid from their deposit.
   warrantyReassigned   Boolean       @default(false)
   warrantyPenalty      Int?
+  /// When the customer accepted the booking terms (RapidFix is only a platform; they look after their own belongings).
+  customerAgreedAt     DateTime?
   couponId             String?       @db.Char(36)
   status               BookingStatus @default(PENDING)
   description          String        @db.Text

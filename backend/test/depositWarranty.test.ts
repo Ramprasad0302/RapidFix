@@ -61,7 +61,7 @@ beforeEach(async () => {
 afterAll(() => prisma.$disconnect());
 
 const book = () =>
-  request().post(`${API}/customer/bookings`).set(bearer(customer.token)).send({ serviceId, scheduleType: 'NOW', address: sampleAddress, paymentMethod: 'CASH' }).expect(201).then((r) => r.body.data.id as string);
+  request().post(`${API}/customer/bookings`).set(bearer(customer.token)).send({ acceptedTerms: true, serviceId, scheduleType: 'NOW', address: sampleAddress, paymentMethod: 'CASH' }).expect(201).then((r) => r.body.data.id as string);
 const booking = (id: string) => request().get(`${API}/customer/bookings/${id}`).set(bearer(customer.token)).expect(200).then((r) => r.body.data);
 const deposit = (body: { enabled?: boolean; amountRupees?: number }) => request().put(`${API}/admin/deposit`).set(bearer(superAdmin.token)).send(body).expect(200);
 

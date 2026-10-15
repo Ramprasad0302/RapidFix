@@ -23,7 +23,7 @@ const book = (token: string, body: Record<string, unknown> = {}) =>
   request()
     .post(`${API}/customer/bookings`)
     .set(bearer(token))
-    .send({ serviceId, scheduleType: 'SCHEDULED', date: tomorrow(), timeSlot: '14-16', address: sampleAddress, ...body });
+    .send({ acceptedTerms: true, serviceId, scheduleType: 'SCHEDULED', date: tomorrow(), timeSlot: '14-16', address: sampleAddress, ...body });
 
 async function coupon(overrides: Record<string, unknown> = {}) {
   return prisma.coupon.create({
@@ -63,6 +63,14 @@ describe('public catalogue & estimate', () => {
 describe('customer bookings', () => {
   it('guests cannot create a booking', async () => {
     await request().post(`${API}/customer/bookings`).send({}).expect(401);
+  });
+
+  it('requires the customer to accept the booking terms (platform only; own belongings)', async () => {
+    const { token } = await otpLogin('9000000001');
+    await book(token, { acceptedTerms: undefined }).expect(400);
+    await book(token, { acceptedTerms: false }).expect(400);
+    const ok = await book(token).expect(201);
+    expect((await prisma.booking.findUniqueOrThrow({ where: { id: ok.body.data.id } })).customerAgreedAt).toBeInstanceOf(Date);
   });
 
   it('creates a booking priced on the server, moves it to SEARCHING and notifies the customer', async () => {

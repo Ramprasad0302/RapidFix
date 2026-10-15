@@ -15,7 +15,7 @@ beforeEach(async () => {
 });
 afterAll(() => prisma.$disconnect());
 
-const book = (token: string, address: object) => request().post(`${API}/customer/bookings`).set(bearer(token)).send({ serviceId, scheduleType: 'NOW', address });
+const book = (token: string, address: object) => request().post(`${API}/customer/bookings`).set(bearer(token)).send({ acceptedTerms: true, serviceId, scheduleType: 'NOW', address });
 
 describe('service area', () => {
   it('checks a map point against the active towns and radius', async () => {

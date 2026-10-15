@@ -16,7 +16,7 @@ beforeEach(async () => {
   const res = await request()
     .post(`${API}/customer/bookings`)
     .set(bearer(customer.token))
-    .send({ serviceId: service.id, scheduleType: 'NOW', address: sampleAddress })
+    .send({ acceptedTerms: true, serviceId: service.id, scheduleType: 'NOW', address: sampleAddress })
     .expect(201);
   bookingId = res.body.data.id;
   const tech = await createTechnician('+919000000101');

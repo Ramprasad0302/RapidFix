@@ -14,6 +14,7 @@ import { useAuth } from '../../../store/auth';
 import { useBookingDraft } from '../../../store/bookingDraft';
 import { NotServedSheet } from '../../../components/NotServedSheet';
 import { BookingShell, StepTitle } from './BookingShell';
+import { PLATFORM_NOTE_POINTS } from '../platformNote';
 
 
 /** Step 5 — review, coupon, payment preference, server-side estimate; login happens here if needed. */
@@ -60,6 +61,8 @@ export function ReviewStepPage() {
   useEffect(() => () => previews.forEach((u) => URL.revokeObjectURL(u)), [previews]);
 
   const [dismissedArea, setDismissedArea] = useState(false);
+  // Mandatory: RapidFix is a platform; the customer looks after their own belongings.
+  const [agreed, setAgreed] = useState(false);
   const confirm = useMutation({
     mutationFn: async () => {
       setDismissedArea(false);
@@ -85,6 +88,7 @@ export function ReviewStepPage() {
         ...(draft.scheduleType === 'SCHEDULED' ? { date: draft.date!, timeSlot: draft.timeSlot! } : draft.timeSlot ? { timeSlot: draft.timeSlot } : {}),
         couponCode: est?.coupon?.valid ? draft.couponCode! : undefined,
         paymentMethod: method,
+        acceptedTerms: true,
       });
       if (booking.payNow <= 0) return { booking, paid: true as const };
       // Pay online: Razorpay opens right away; the booking is sent to technicians once it's paid.
@@ -133,7 +137,7 @@ export function ReviewStepPage() {
       backTo="/book/schedule"
       action={
         authed ? (
-          <Button size="lg" fullWidth loading={confirm.isPending} onClick={() => confirm.mutate()} disabled={!est}>
+          <Button size="lg" fullWidth loading={confirm.isPending} onClick={() => confirm.mutate()} disabled={!est || !agreed}>
             {progress ?? (payNow > 0 && est ? `Pay ${formatINR(payNow)} & Book` : 'Confirm Booking')} {!progress && <ArrowRight className="size-4.5" aria-hidden />}
           </Button>
         ) : (
@@ -298,6 +302,8 @@ export function ReviewStepPage() {
         </p>
       </section>
 
+      {authed && <PlatformAgreement agreed={agreed} onChange={setAgreed} />}
+
       {confirm.isError && !outOfArea && <Alert className="mt-4">{confirm.error.message}</Alert>}
       <NotServedSheet
         open={!!outOfArea && !dismissedArea}
@@ -307,6 +313,32 @@ export function ReviewStepPage() {
         point={address?.latitude != null && address.longitude != null ? { lat: address.latitude, lng: address.longitude } : null}
       />
     </BookingShell>
+  );
+}
+
+function PlatformAgreement({ agreed, onChange }: { agreed: boolean; onChange(v: boolean): void }) {
+  return (
+    <section className="mt-6 rounded-2xl border border-warning/40 bg-warning-soft p-4">
+      <h2 className="flex items-center gap-2 text-[15px] font-semibold text-slate-900">
+        <ShieldCheck className="size-5 shrink-0 text-warning" aria-hidden /> Important — please read
+      </h2>
+      <ul className="mt-2 list-disc space-y-1.5 pl-5 text-[13px] leading-relaxed text-slate-700">
+        {PLATFORM_NOTE_POINTS.map((p) => (
+          <li key={p}>{p}</li>
+        ))}
+      </ul>
+      <label className="mt-3 flex cursor-pointer items-start gap-2.5 text-sm font-medium text-slate-900">
+        <input type="checkbox" checked={agreed} onChange={(e) => onChange(e.target.checked)} className="mt-0.5 size-5 shrink-0 accent-fixora-blue" />
+        <span>
+          I understand and agree. I am responsible for my belongings during the visit, and I accept the{' '}
+          <Link to="/terms#belongings" className="text-fixora-blue underline">
+            Terms &amp; Conditions
+          </Link>
+          .
+        </span>
+      </label>
+      {!agreed && <p className="mt-2 text-xs text-slate-600">Tick the box to confirm your booking.</p>}
+    </section>
   );
 }
 
