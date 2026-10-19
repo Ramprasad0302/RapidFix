@@ -108,15 +108,29 @@ describe('staff email + password (same login page)', () => {
 });
 
 describe('refresh tokens', () => {
-  it('rotates: the new cookie works; replaying the old one revokes the whole session', async () => {
+  it('rotates: the new cookie works; replaying an old one after the new one was used revokes the whole session', async () => {
     const { cookie } = await otpLogin(PHONE);
     const r1 = await request().post(`${API}/auth/refresh`).set('Cookie', cookie).expect(200);
     const rotated = cookieFrom(r1, 'fx_rt')!;
     expect(rotated).not.toEqual(cookie);
+    const r2 = await request().post(`${API}/auth/refresh`).set('Cookie', rotated).expect(200);
+    const latest = cookieFrom(r2, 'fx_rt')!;
 
     await prisma.refreshToken.updateMany({ where: { revokedAt: { not: null } }, data: { revokedAt: new Date(Date.now() - 60_000) } });
     expect((await request().post(`${API}/auth/refresh`).set('Cookie', cookie).expect(401)).body.code).toBe('REFRESH_TOKEN_REUSED');
-    await request().post(`${API}/auth/refresh`).set('Cookie', rotated).expect(401);
+    await request().post(`${API}/auth/refresh`).set('Cookie', latest).expect(401);
+  });
+
+  it('a phone that lost the newer cookie (closed mid-refresh) stays signed in', async () => {
+    const { cookie } = await otpLogin(PHONE);
+    const r1 = await request().post(`${API}/auth/refresh`).set('Cookie', cookie).expect(200);
+    const lost = cookieFrom(r1, 'fx_rt')!; // never saved by the phone
+    await prisma.refreshToken.updateMany({ where: { revokedAt: { not: null } }, data: { revokedAt: new Date(Date.now() - 60_000) } });
+    const again = await request().post(`${API}/auth/refresh`).set('Cookie', cookie).expect(200);
+    const fresh = cookieFrom(again, 'fx_rt')!;
+    await request().post(`${API}/auth/refresh`).set('Cookie', fresh).expect(200);
+    // The lost cookie is retired: if it ever turns up, it's treated as stolen.
+    expect((await request().post(`${API}/auth/refresh`).set('Cookie', lost).expect(401)).body.code).toBe('REFRESH_TOKEN_REUSED');
   });
 
   it('logout revokes the session', async () => {

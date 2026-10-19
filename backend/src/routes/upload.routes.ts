@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import multer from 'multer';
 import { authenticate } from '../middleware/auth';
+import { uploadLimiter } from '../middleware/rateLimit';
 import { saveUpload, VIDEO_MAX_BYTES } from '../services/storage.service';
 import { AppError } from '../utils/AppError';
 import { ok } from '../utils/response';
@@ -13,7 +14,7 @@ const upload = multer({
 });
 
 /** Any signed-in user may upload one file; the real type is sniffed server-side. */
-uploadRouter.post('/', authenticate(), (req, res, next) => {
+uploadRouter.post('/', uploadLimiter, authenticate(), (req, res, next) => {
   upload.single('file')(req, res, (err: unknown) => {
     if (err instanceof multer.MulterError) {
       return next(

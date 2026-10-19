@@ -36,7 +36,8 @@ window.addEventListener('pointerdown', unlockAudio, { capture: true, passive: tr
 // Never let one user's cached data survive into the next session.
 authStore.subscribe((state, prev) => {
   // Android app: write the new session cookie to disk at once (survives the app being killed).
-  if (state.status !== prev.status || state.user?.id !== prev.user?.id) void nativeCall('flushCookies');
+  // Also after every silent refresh: the server rotates the cookie each time.
+  if (state.status !== prev.status || state.user?.id !== prev.user?.id || state.accessToken !== prev.accessToken) void nativeCall('flushCookies');
   // Each sign-in (re)links this device's push token to the account.
   if (state.status === 'authenticated' && (prev.status !== 'authenticated' || state.user?.id !== prev.user?.id)) void enablePush();
   if (prev.status === 'authenticated' && (state.status !== 'authenticated' || state.user?.id !== prev.user?.id)) {

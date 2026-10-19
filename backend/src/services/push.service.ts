@@ -102,6 +102,18 @@ export function fcmMessage(token: string, platform: string, msg: PushMessage) {
   };
 }
 
+interface FcmError {
+  error?: { status?: string; message?: string; details?: { errorCode?: string }[] };
+}
+
+/** FCM's answer means the device token will never work again (app uninstalled, token rotated or malformed). */
+export function isDeadToken(status: number, err: FcmError['error']): boolean {
+  if (status === 404) return true;
+  const codes = (err?.details ?? []).map((d) => d.errorCode);
+  if (codes.includes('UNREGISTERED')) return true;
+  return status === 400 && codes.includes('INVALID_ARGUMENT') && /registration token/i.test(err?.message ?? '');
+}
+
 /** Sends to every registered device of the user; unregisters tokens FCM reports as dead. */
 export async function pushToUser(userId: string, msg: PushMessage): Promise<void> {
   if (!pushEnabled()) return;
@@ -116,10 +128,14 @@ export async function pushToUser(userId: string, msg: PushMessage): Promise<void
         body: JSON.stringify({ message: fcmMessage(t.token, t.platform, msg) }),
         signal: AbortSignal.timeout(10_000),
       });
-      if (res.status === 404 || res.status === 400) {
+      if (res.ok) return;
+      // Forget a device only when FCM says its token is dead. Any other 400 (a bad message) must
+      // not unregister the phone — that silently stopped all future notifications for that user.
+      const err = ((await res.json().catch(() => null)) as FcmError | null)?.error;
+      if (isDeadToken(res.status, err)) {
         await prisma.notificationToken.delete({ where: { id: t.id } }).catch(() => undefined);
-      } else if (!res.ok) {
-        logger.warn({ status: res.status }, 'FCM send failed');
+      } else {
+        logger.warn({ status: res.status, code: err?.status, reason: err?.message?.slice(0, 200), platform: t.platform, type: msg.data?.type }, 'FCM send failed');
       }
     }),
   );

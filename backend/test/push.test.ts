@@ -31,3 +31,16 @@ describe('FCM message per device', () => {
     expect(update.apns.headers).not.toHaveProperty('apns-expiration');
   });
 });
+
+describe('dead FCM tokens', () => {
+  it('forgets a device only when FCM says the token itself is dead', async () => {
+    const { isDeadToken } = await import('../src/services/push.service');
+    expect(isDeadToken(404, undefined)).toBe(true);
+    expect(isDeadToken(400, { status: 'INVALID_ARGUMENT', message: 'The registration token is not a valid FCM registration token', details: [{ errorCode: 'INVALID_ARGUMENT' }] })).toBe(true);
+    expect(isDeadToken(404, { details: [{ errorCode: 'UNREGISTERED' }] })).toBe(true);
+    // A malformed message is our bug, not a dead phone: keep the token.
+    expect(isDeadToken(400, { status: 'INVALID_ARGUMENT', message: 'Invalid value at message.data[0].value', details: [{ errorCode: 'INVALID_ARGUMENT' }] })).toBe(false);
+    expect(isDeadToken(401, { status: 'UNAUTHENTICATED', details: [{ errorCode: 'THIRD_PARTY_AUTH_ERROR' }] })).toBe(false);
+    expect(isDeadToken(500, undefined)).toBe(false);
+  });
+});

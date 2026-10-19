@@ -52,7 +52,7 @@ describe('admin role management', () => {
     }
   });
 
-  it('nobody changes their own role, and the last Super Admin cannot be demoted', async () => {
+  it('nobody changes their own role, and a suspended Super Admin cannot demote anyone', async () => {
     const a = await createStaff('SUPER_ADMIN');
     expect((await changeRole(a.token, a.user.id, 'ADMIN').expect(400)).body.code).toBe('SELF_ROLE_CHANGE');
     const b = await createStaff('SUPER_ADMIN');
@@ -63,7 +63,9 @@ describe('admin role management', () => {
     await changeRole(b.token, c.user.id, 'ADMIN').expect(200);
     const d = await createStaff('SUPER_ADMIN');
     await prisma.user.update({ where: { id: d.user.id }, data: { status: 'SUSPENDED' } });
-    expect((await changeRole(d.token, b.user.id, 'ADMIN').expect(409)).body.code).toBe('LAST_SUPER_ADMIN');
+    // A suspended Super Admin can't act at all — not even with a token issued before the suspension.
+    expect((await changeRole(d.token, b.user.id, 'ADMIN').expect(401)).body.code).toBe('ACCOUNT_INACTIVE');
+    expect((await prisma.user.findUniqueOrThrow({ where: { id: b.user.id } })).role).toBe('SUPER_ADMIN');
   });
 
   it('blocks role changes while the user has bookings in progress', async () => {

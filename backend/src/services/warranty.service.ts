@@ -23,6 +23,8 @@ export const WARRANTY_DAYS_KEY = 'warranty.days';
 export const WARRANTY_HOURS_KEY = 'warranty.responseHours';
 
 export const warrantyDays = async () => Number(await getSetting<number>(WARRANTY_DAYS_KEY, 10)) || 0;
+/** Free repairs per job (stops repeated claims on one booking). */
+const MAX_CLAIMS = 2;
 const responseHours = async () => Number(await getSetting<number>(WARRANTY_HOURS_KEY, 24)) || 24;
 
 /** Statuses of a warranty repair that is still open. */
@@ -67,6 +69,9 @@ export async function raiseWarrantyClaim(userId: string, bookingId: string, inpu
     throw AppError.conflict(`Free repair is available for ${days} days after a completed and paid service.`, 'WARRANTY_EXPIRED');
   }
   if (await openClaimOf(parent.id)) throw AppError.conflict('A repair request for this booking is already open.', 'WARRANTY_OPEN');
+  if ((await prisma.booking.count({ where: { warrantyOfId: parent.id } })) >= MAX_CLAIMS) {
+    throw AppError.conflict('This booking has already had its free repairs. Please contact RapidFix support.', 'WARRANTY_LIMIT');
+  }
 
   const hours = await responseHours();
   const now = new Date();

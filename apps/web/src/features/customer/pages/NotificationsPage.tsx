@@ -6,7 +6,7 @@ import type { NotificationDto } from '@fixora/shared-types';
 import { notificationLink } from '@fixora/shared-utils';
 import { Button, cx } from '@fixora/ui';
 import { PageHeader } from '../../../components/PageHeader';
-import { EmptyState, ErrorState, Skeleton } from '../../../components/States';
+import { CenteredSpinner, EmptyState, ErrorState, Skeleton } from '../../../components/States';
 import { notificationApi } from '../../../lib/endpoints';
 import { timeAgo } from '../../../lib/format';
 import { notificationPermission, requestNotificationPermission } from '../../../lib/notifications';
@@ -27,6 +27,32 @@ const ICONS: Record<string, LucideIcon> = {
 
 /** Shared by customers and technicians; opening the list marks everything read. */
 export function NotificationsPage() {
+  const status = useAuth((s) => s.status);
+  if (status === 'unknown') return <CenteredSpinner />;
+  if (status === 'guest') return <GuestNotifications />;
+  return <SignedInNotifications />;
+}
+
+/** Guests tapping the bell: explain and offer sign-in, instead of bouncing them to the login screen. */
+function GuestNotifications() {
+  return (
+    <MobileShell>
+      <PageHeader title="Notifications" backTo="/" />
+      <main className="px-4 pb-10">
+        <EmptyState
+          art={<Bell className="size-10 text-slate-300" />}
+          title="Sign in to see your updates"
+          body="Booking confirmations, your technician's details, live status and offers appear here once you sign in."
+        />
+        <Link to="/login?redirect=%2Fnotifications" className="mx-auto mt-2 flex h-12 max-w-xs items-center justify-center rounded-xl bg-fixora-blue font-semibold text-white">
+          Sign in
+        </Link>
+      </main>
+    </MobileShell>
+  );
+}
+
+function SignedInNotifications() {
   const qc = useQueryClient();
   const role = useAuth((s) => s.user?.role);
   const list = useQuery({ queryKey: ['notifications', 'list'], queryFn: notificationApi.list });

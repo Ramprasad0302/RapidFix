@@ -23,6 +23,9 @@ async function sendPrivateFile(p: string, req: Request, res: Response, next: Nex
     if (!owned) return next(AppError.notFound());
   } else if (!hasPermission(auth.role, Permission.FRANCHISES_MANAGE) && (await prisma.franchise.count({ where: franchiseDoc }))) {
     return next(AppError.notFound());
+  } else if (!hasPermission(auth.role, Permission.TECHNICIANS_MANAGE) && (await prisma.technicianDocument.count({ where: { fileUrl: p } }))) {
+    // Partner ID proofs: only staff who verify technicians (not finance / support).
+    return next(AppError.notFound());
   }
   const file = await readPrivateFile(p);
   if (!file) return next(AppError.notFound('This file is no longer on the server. Please ask for it to be uploaded again.', 'FILE_MISSING'));

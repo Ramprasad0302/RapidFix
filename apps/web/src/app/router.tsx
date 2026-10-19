@@ -86,9 +86,10 @@ export const router = createBrowserRouter([
               { path: 'account/addresses/:id', ...page(() => customer('AddressEditPage'), 'AddressEditPage') },
               { path: 'account/refer', ...page(() => customer('InfoPages'), 'ReferPage') },
               { path: 'account/payments', ...page(() => customer('InfoPages'), 'PaymentMethodsPage') },
-              { path: 'notifications', ...page(() => customer('NotificationsPage'), 'NotificationsPage') },
             ],
           },
+          // Open to guests too (the page offers sign-in instead of redirecting to login).
+          { path: 'notifications', ...page(() => customer('NotificationsPage'), 'NotificationsPage') },
         ],
       },
       { path: '/customer/*', element: <StripCustomerPrefix /> },

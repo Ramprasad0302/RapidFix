@@ -32,3 +32,6 @@ export const otpSendLimiter = rateLimit({ ...common, windowMs: 15 * 60_000, limi
 export const otpVerifyLimiter = rateLimit({ ...common, windowMs: 15 * 60_000, limit: 30 });
 export const adminLoginLimiter = rateLimit({ ...common, windowMs: 15 * 60_000, limit: 10 });
 export const refreshLimiter = rateLimit({ ...common, windowMs: 60_000, limit: 30 });
+
+/** Uploads per client: stops anyone filling the server's disk. */
+export const uploadLimiter = rateLimit({ ...common, windowMs: 10 * 60_000, limit: 60 });

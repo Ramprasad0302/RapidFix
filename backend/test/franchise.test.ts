@@ -70,6 +70,10 @@ describe('Franchises', () => {
     expect(list.body.data.items.map((b: { id: string }) => b.id)).toEqual([tpg.id]);
     await request().get(`${API}/admin/bookings/${tnk.id}`).set(m).expect(404);
     await request().post(`${API}/admin/bookings/${tnk.id}/cancel`).set(m).send({ reason: 'Not mine' }).expect(404);
+    // Nor the chat or invoice of another town's booking.
+    await request().get(`${API}/bookings/${tnk.id}/chat`).set(m).expect(404);
+    await request().get(`${API}/bookings/${tnk.id}/messages`).set(m).expect(404);
+    await request().get(`${API}/bookings/${tpg.id}/chat`).set(m).expect(200);
 
     const customers = await request().get(`${API}/admin/customers`).set(m).expect(200);
     expect(customers.body.data.items.map((c: { phone: string }) => c.phone)).toEqual(['+919000000001']);
@@ -157,7 +161,8 @@ describe('Franchises', () => {
 
     await request().post(`${API}/admin/franchises/${f.id}/status`).set(bearer(superAdmin.token)).send({ status: 'SUSPENDED', reason: 'Agreement review' }).expect(200);
     const managerToken = signAccessToken(f.userId, 'FRANCHISE_ADMIN').token;
-    await request().get(`${API}/admin/bookings`).set(bearer(managerToken)).expect(403);
+    // Suspending the franchise suspends its manager: even an unexpired token stops working at once.
+    expect((await request().get(`${API}/admin/bookings`).set(bearer(managerToken)).expect(401)).body.code).toBe('ACCOUNT_INACTIVE');
 
     // Franchise managers can't be made through Users & Roles.
     await request().patch(`${API}/admin/users/${f.userId}/role`).set(bearer(superAdmin.token)).send({ role: 'CUSTOMER' }).expect(409);

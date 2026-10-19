@@ -120,6 +120,19 @@ export async function rotateRefreshToken(presented: string, meta: ClientMeta) {
     if (existing.replacedById && Date.now() - existing.revokedAt.getTime() < REUSE_GRACE_MS) {
       throw AppError.conflict('Session is being refreshed, retry', 'REFRESH_IN_PROGRESS');
     }
+    // The phone never stored the newer cookie (app closed mid-refresh before saving it): its
+    // replacement was never used, so swap that for a fresh one instead of signing the user out.
+    // Once the replacement has been used, replaying the old token is theft → end the session.
+    const replacement = existing.replacedById ? await prisma.refreshToken.findUnique({ where: { id: existing.replacedById } }) : null;
+    if (replacement && !replacement.revokedAt && replacement.expiresAt.getTime() > Date.now()) {
+      const next = await issueRefreshToken(existing.userId, meta, existing.familyId);
+      const { count } = await prisma.refreshToken.updateMany({ where: { id: replacement.id, revokedAt: null }, data: { revokedAt: new Date() } }); // no successor: if it ever turns up, that's theft
+      if (count === 1) {
+        await prisma.refreshToken.update({ where: { id: existing.id }, data: { replacedById: next.id } });
+        return { user: existing.user, refreshToken: next.token, familyId: existing.familyId };
+      }
+      await prisma.refreshToken.update({ where: { id: next.id }, data: { revokedAt: new Date() } });
+    }
     await revokeFamily(existing.familyId);
     throw AppError.unauthorized('Session expired. Please log in again.', 'REFRESH_TOKEN_REUSED');
   }

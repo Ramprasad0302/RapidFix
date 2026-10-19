@@ -247,6 +247,8 @@ export async function getJob(userId: string, id: string): Promise<TechnicianJobD
 
 /** How many wrong start codes are allowed before a new one must be sent. */
 const START_CODE_TRIES = 5;
+/** Codes that can be sent per job. */
+const START_CODE_SENDS = 5;
 
 /**
  * At the door, the technician taps Start: the customer gets a 4-digit code
@@ -256,6 +258,9 @@ export async function requestStartCode(userId: string, id: string) {
   const tech = await technicianOf(userId);
   const job = await findOwnedJob(tech.id, id);
   if (job.status !== B.TECHNICIAN_ARRIVED) throw AppError.conflict('Mark yourself arrived first.', 'INVALID_TRANSITION');
+  // A handful of codes per job: stops guessing by sending code after code (and spamming the customer).
+  const sent = await prisma.notification.count({ where: { userId: job.customer.userId, type: 'START_CODE', data: { path: '$.bookingId', equals: job.id } } });
+  if (sent >= START_CODE_SENDS) throw new AppError(429, 'START_CODE_LIMIT', 'Too many codes sent for this job. Please call RapidFix support.');
   const code = String(randomInt(0, 10_000)).padStart(4, '0');
   await prisma.$transaction(async (tx) => {
     await tx.booking.update({ where: { id: job.id }, data: { startCode: code, startCodeAttempts: 0 } });
@@ -395,6 +400,13 @@ export async function performAction(userId: string, id: string, action: Technici
     }
 
     const notice = CUSTOMER_NOTICE[action]?.(tech.user.name ?? 'Your technician', job.service.name);
+    if (notice && action === 'ACCEPT') {
+      // The customer's first look at who is coming: name, trade, rating and how to reach them.
+      const rating = tech.ratingCount > 0 ? ` · ★ ${(Math.round(tech.ratingAvg * 10) / 10).toFixed(1)}` : '';
+      const phone = tech.user.phone ? ` · ${tech.user.phone.replace(/^\+91/, '+91 ')}` : '';
+      notice.title = `${tech.user.name ?? 'Your technician'} is assigned`;
+      notice.body = `${technicianTitle(tech.skills)}${rating}${phone} accepted your ${job.service.name} booking. Tap to see their details, call or chat.`;
+    }
     if (notice && action === 'EN_ROUTE') {
       notice.body = `${tech.user.name ?? 'Your technician'} is on the way${trip?.etaMinutes ? ` — arriving in about ${trip.etaMinutes} min` : ''}. Tap to track live.`;
     }

@@ -77,6 +77,9 @@ describe('technician ID proofs', () => {
     // Customers and support can't.
     const support = await createStaff('SUPPORT');
     await request().post(`${API}/admin/technicians/${tech.id}/aadhaar`).set(bearer(support.token)).expect(403);
+    // Nor can staff who don't verify technicians open the ID photos themselves.
+    await request().get(`${API}/files${front}`).set(bearer(support.token)).expect(404);
+    await request().get(`${API}/files${front}`).set(bearer((await createStaff('FINANCE')).token)).expect(404);
 
     // Approve one, reject the other with a reason: the technician is told either way.
     const [a, p] = [detail.body.data.documents.find((d: { type: string }) => d.type === 'AADHAAR'), detail.body.data.documents.find((d: { type: string }) => d.type === 'PAN')];

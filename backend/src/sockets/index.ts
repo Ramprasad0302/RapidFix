@@ -46,7 +46,9 @@ export function initSockets(httpServer: HttpServer): Server {
   io.on('connection', (socket) => {
     const { userId, role } = socket.data as SocketData;
     void socket.join(userRoom(userId));
-    if (isAdminRole(role)) void socket.join(STAFF_ROOM);
+    // Head-office staff only: this room carries every town's live technician positions and booking alerts.
+    // Franchise managers see their own town through the (scoped) API instead.
+    if (isAdminRole(role) && role !== 'FRANCHISE_ADMIN') void socket.join(STAFF_ROOM);
 
     socket.on('join_booking', async (bookingId: unknown, ack?: (r: { ok: boolean }) => void) => {
       try {

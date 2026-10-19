@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { useLocation, useNavigate, useSearchParams } from 'react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ChevronLeft, LocateFixed, MapPin, Search } from 'lucide-react';
-import type { AddressInput } from '@fixora/shared-utils';
+import { addressSchema, type AddressInput } from '@fixora/shared-utils';
 import { Alert, Button, cx, Spinner } from '@fixora/ui';
 import { FixoraMap, type LatLng } from '../../../components/map/FixoraMap';
 import { Skeleton } from '../../../components/States';
@@ -18,7 +18,7 @@ import { NotificationAskDialog, shouldAskNotifications } from '../../../componen
 import { MobileShell } from '../CustomerTabsLayout';
 import { useLocations } from '../queries';
 
-const safeFrom = (v: string | null) => (v && v.startsWith('/') && !v.startsWith('//') ? v : '/');
+const safeFrom = (v: string | null) => (v && v.startsWith('/') && !v.startsWith('//') && !v.startsWith('/\\') ? v : '/');
 const round = (n: number) => Math.round(n * 1e5) / 1e5;
 
 /**
@@ -55,6 +55,14 @@ export function ConfirmLocationPage() {
   const [checking, setChecking] = useState(false);
   const [notServed, setNotServed] = useState<ServiceAreaCheckDto | null>(null);
 
+  // Booking: the pin already gave the full address, so after the door number go straight on to
+  // choosing a slot. The form is shown only when something (e.g. the pincode) couldn't be found.
+  function proceed() {
+    const auto = from.startsWith('/book') && prefill ? addressSchema.safeParse({ ...prefill, label: 'HOME' }) : null;
+    if (auto?.success) save.mutate(auto.data);
+    else setStep('details');
+  }
+
   async function confirmPin() {
     if (!doorNo.trim()) {
       setDoorError('Enter your door / house / flat number');
@@ -67,9 +75,9 @@ export function ConfirmLocationPage() {
     try {
       const check = await serviceAreaApi.check(point.lat, point.lng);
       if (!check.served) return setNotServed(check);
-      setStep('details');
+      proceed();
     } catch {
-      setStep('details'); // the booking itself is checked again on the server
+      proceed(); // the booking itself is checked again on the server
     } finally {
       setChecking(false);
     }
@@ -154,7 +162,8 @@ export function ConfirmLocationPage() {
       if (from.startsWith('/book')) updateDraft(saved ? { addressId: saved.id, address: null } : { address, addressId: null, saveAddress: true });
       if (saved) void qc.invalidateQueries({ queryKey: ['customer', 'addresses'] });
       toast('Location saved');
-      navigate(from, { replace: true });
+      // In the booking flow the address step is done: on to the time slot.
+      navigate(from === '/book/address' ? '/book/schedule' : from, { replace: true });
     },
   });
 
@@ -260,8 +269,9 @@ export function ConfirmLocationPage() {
               />
               {doorError ? <span role="alert" className="mt-1 block text-xs text-danger">{doorError}</span> : <span className="mt-1 block text-xs text-slate-500">As written on your door or gate — the technician comes to this pin and door.</span>}
             </label>
-            <Button size="lg" fullWidth className="mt-4" disabled={!effectiveCenter || locating} loading={checking} onClick={() => void confirmPin()}>
-              Confirm &amp; enter complete address
+            {save.isError && step === 'pin' && <Alert className="mt-3">{save.error.message}</Alert>}
+            <Button size="lg" fullWidth className="mt-4" disabled={!effectiveCenter || locating} loading={checking || save.isPending} onClick={() => void confirmPin()}>
+              {from === '/book/address' ? 'Confirm & choose a time slot' : 'Confirm & enter complete address'}
             </Button>
           </section>
         ) : (
