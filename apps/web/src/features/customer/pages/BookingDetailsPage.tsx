@@ -143,8 +143,13 @@ function Details({ b }: { b: BookingDetailDto }) {
                 <Link to={`/bookings/${b.warranty.originalBookingId}`} className="font-semibold text-fixora-blue">
                   {b.warranty.originalCode}
                 </Link>
-                . No charge.
-                {b.warranty.reassigned ? ' Another technician is handling it.' : b.warranty.deadline ? ` Your technician will repair it by ${new Date(b.warranty.deadline).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })}.` : ''}
+                .{['PAYMENT_COMPLETED', 'SERVICE_COMPLETED', 'PAYMENT_PENDING'].includes(b.status)
+                  ? ' Repaired — no charge.'
+                  : b.warranty.reassigned
+                    ? ' No charge. Another technician is handling it.'
+                    : b.warranty.deadline
+                      ? ` No charge. Your technician will repair it by ${new Date(b.warranty.deadline).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })}.`
+                      : ' No charge.'}
               </span>
             </p>
           )}

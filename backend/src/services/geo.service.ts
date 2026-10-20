@@ -149,15 +149,28 @@ function fromGoogle(r: GResult): GeoAddress {
 
 const useGoogle = () => !!env.GOOGLE_MAPS_API_KEY;
 
+/**
+ * Google geocoding, or null when Google can't answer (key refused, billing off, quota used up,
+ * no result) — callers then use OpenStreetMap instead, so address search never just goes blank.
+ */
+async function googleGeocode(query: string): Promise<GResult[] | null> {
+  const data = (await getJson(`https://maps.googleapis.com/maps/api/geocode/json?${query}&key=${env.GOOGLE_MAPS_API_KEY}`).catch(() => null)) as {
+    status?: string;
+    error_message?: string;
+    results?: GResult[];
+  } | null;
+  if (data?.status && data.status !== 'OK' && data.status !== 'ZERO_RESULTS') {
+    logger.warn({ status: data.status, reason: data.error_message?.slice(0, 160) }, 'Google geocoding refused — using OpenStreetMap');
+  }
+  return data?.results?.length ? data.results : null;
+}
+
 export async function reverseGeocode(lat: number, lng: number): Promise<GeoAddress> {
   const key = `r:${lat.toFixed(4)},${lng.toFixed(4)}`;
   const result = await cached(key, async () => {
     if (useGoogle()) {
-      const data = (await getJson(
-        `https://maps.googleapis.com/maps/api/geocode/json?latlng=${lat},${lng}&region=in&key=${env.GOOGLE_MAPS_API_KEY}`,
-      )) as { results?: GResult[] };
-      if (!data.results?.length) throw AppError.notFound('No address found here', 'ADDRESS_NOT_FOUND');
-      return fromGoogleResults(data.results);
+      const results = await googleGeocode(`latlng=${lat},${lng}&region=in`);
+      if (results) return fromGoogleResults(results);
     }
     const data = (await getJson(
       `https://nominatim.openstreetmap.org/reverse?format=jsonv2&addressdetails=1&zoom=18&lat=${lat}&lon=${lng}`,
@@ -182,13 +195,13 @@ export async function searchPlaces(q: string, near?: { lat: number; lng: number 
   return cached(`s:${query.toLowerCase()}:${near ? `${near.lat.toFixed(1)},${near.lng.toFixed(1)}` : ''}`, async () => {
     if (useGoogle()) {
       const bias = near ? `&bounds=${near.lat - 0.5},${near.lng - 0.5}|${near.lat + 0.5},${near.lng + 0.5}` : '';
-      const data = (await getJson(
-        `https://maps.googleapis.com/maps/api/geocode/json?address=${encodeURIComponent(query)}&components=country:IN${bias}&key=${env.GOOGLE_MAPS_API_KEY}`,
-      )) as { results?: GResult[] };
-      return (data.results ?? []).slice(0, 6).map((r) => {
-        const g = fromGoogle(r);
-        return { title: g.title || r.formatted_address.split(',')[0]!, subtitle: g.formatted, latitude: g.latitude, longitude: g.longitude };
-      });
+      const results = await googleGeocode(`address=${encodeURIComponent(query)}&components=country:IN${bias}`);
+      if (results) {
+        return results.slice(0, 6).map((r) => {
+          const g = fromGoogle(r);
+          return { title: g.title || r.formatted_address.split(',')[0]!, subtitle: g.formatted, latitude: g.latitude, longitude: g.longitude };
+        });
+      }
     }
     const view = near ? `&viewbox=${near.lng - 0.6},${near.lat + 0.6},${near.lng + 0.6},${near.lat - 0.6}` : '';
     const data = (await getJson(
