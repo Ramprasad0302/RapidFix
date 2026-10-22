@@ -27,10 +27,12 @@ const chatSchema = z.object({
     .min(1)
     .max(24)
     .refine((m) => m.at(-1)?.role === 'user', 'The last message must be from the customer'),
+  /** The customer agreed to the AI disclosure (data goes to Google Gemini). Without it the built-in helper answers. */
+  aiConsent: z.boolean().default(false),
 });
 
 /** Chat with the RapidFix Assistant. Works signed out; signed-in customers can ask about their bookings. */
 assistantRouter.post('/chat', assistantLimiter, optionalAuthenticate(), validate(chatSchema), async (req, res) => {
-  const { messages } = req.body as z.infer<typeof chatSchema>;
-  ok(res, await chat({ messages, userId: req.auth?.userId, role: req.auth?.role }));
+  const { messages, aiConsent } = req.body as z.infer<typeof chatSchema>;
+  ok(res, await chat({ messages, userId: req.auth?.userId, role: req.auth?.role, aiConsent }));
 });

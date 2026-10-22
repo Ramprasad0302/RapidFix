@@ -104,9 +104,18 @@ const PRIVACY: [string, string[]][] = [
     [
       'Your technician sees your name, number, service address and booking details only for the job assigned to them.',
       'Customers see a partner’s name, photo, rating and live location during an active job.',
-      'Service providers who help run RapidFix: Google Firebase (OTP sign-in and notifications), Razorpay (payments), Google Maps or OpenStreetMap (address lookup) and our hosting provider (Hostinger). They use the data only to provide their service to us.',
+      'Service providers who help run RapidFix: Google Firebase (OTP sign-in and notifications), Razorpay (payments), Google Maps or OpenStreetMap (address lookup), Google Gemini (the optional AI assistant, only with your consent — see below) and our hosting provider (Hostinger). They use the data only to provide their service to us.',
       'Authorities, when the law requires it.',
       'We never sell your personal data or use it for third-party advertising.',
+    ],
+  ],
+  [
+    'AI assistant (Ask AI)',
+    [
+      'The in-app RapidFix Assistant can answer questions using Google Gemini, an AI service provided by Google. It is used only after you agree on the assistant screen; if you decline, the assistant gives built-in answers and nothing is shared with an AI service.',
+      'If you agree, we send Google the messages you type in the assistant and, only when you ask about your own bookings while signed in, a short summary of your recent bookings (booking code, service, status, date, technician’s name and amount).',
+      'We never send your phone number, address, location, photos or payment details to the AI service. Google processes this data only to generate the reply, under its Gemini API terms, which protect the data at least as strongly as this policy.',
+      'You can change your choice any time from the assistant screen (tap “Change” at the bottom of the chat).',
     ],
   ],
   [
@@ -121,6 +130,7 @@ const PRIVACY: [string, string[]][] = [
     [
       'Edit your name, email, date of birth and addresses any time in the app (Account → Edit Profile).',
       'Location and notifications are asked for only when needed, and can be turned off in your phone settings.',
+      'The AI assistant is used only if you agree, and you can switch it off any time.',
       'Delete your account any time: Account → Delete my account, or visit rapidfix.in/delete-account. Personal details are erased immediately.',
     ],
   ],
@@ -138,12 +148,12 @@ export function PrivacyPage() {
   return (
     <InfoLayout title="Privacy Policy" backTo="/">
       <h1 className="mt-2 text-2xl font-bold text-slate-900">RapidFix Privacy Policy</h1>
-      <p className="mt-1 text-sm text-slate-500">Last updated: 30 September 2026</p>
+      <p className="mt-1 text-sm text-slate-500">Last updated: 22 October 2026</p>
       <p className="mt-4">
         This policy explains what personal data the RapidFix app and website (rapidfix.in) collect, why, and the choices you have. By using RapidFix you agree to it.
       </p>
       {PRIVACY.map(([heading, points]) => (
-        <section key={heading} className="mt-6">
+        <section key={heading} id={heading.startsWith('AI') ? 'assistant' : undefined} className="mt-6 scroll-mt-20">
           <h2 className="text-lg font-semibold text-slate-900">{heading}</h2>
           <ul className="mt-2 list-disc space-y-2 pl-5">
             {points.map((x) => (

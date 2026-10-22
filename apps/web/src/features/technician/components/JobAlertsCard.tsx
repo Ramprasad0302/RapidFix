@@ -23,8 +23,8 @@ export function JobAlertsCard() {
         {needNotif && (
           <Step
             icon={<BellRing className="size-5" aria-hidden />}
-            text="Allow notifications for RapidFix."
-            action="Allow"
+            text="Notifications let job requests reach you when the app is closed."
+            action="Continue"
             onClick={() => {
               if (s.permission === 'denied') openNativeNotificationSettings();
               else void requestNotificationPermission().then(() => setS(nativeState()));

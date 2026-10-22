@@ -484,5 +484,6 @@ export interface AssistantMessage {
 }
 
 export const assistantApi = {
-  chat: (messages: AssistantMessage[]) => unwrap<{ reply: string }>(api.post('/assistant/chat', { messages }, { timeout: 60_000 })),
+  /** aiConsent: the customer agreed to the AI disclosure; without it the built-in (non-AI) helper answers. */
+  chat: (messages: AssistantMessage[], aiConsent: boolean) => unwrap<{ reply: string; ai: boolean }>(api.post('/assistant/chat', { messages, aiConsent }, { timeout: 60_000 })),
 };

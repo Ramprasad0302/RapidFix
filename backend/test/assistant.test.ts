@@ -5,10 +5,10 @@ import { resetAssistantKnowledge } from '../src/services/assistant.service';
 import { API, bearer, otpLogin, request, resetDb, seedCatalog } from './helpers';
 
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
-const ask = (content: string, token?: string) => {
+const ask = (content: string, token?: string, aiConsent?: boolean) => {
   const r = request().post(`${API}/assistant/chat`);
   if (token) r.set(bearer(token));
-  return r.send({ messages: [{ role: 'user', content }] });
+  return r.send({ messages: [{ role: 'user', content }], ...(aiConsent !== undefined && { aiConsent }) });
 };
 
 describe('RapidFix Assistant', () => {
@@ -56,6 +56,20 @@ describe('RapidFix Assistant', () => {
     });
   });
 
+  describe('consent (App Store 5.1.2)', () => {
+    it('sends nothing to the AI provider until the customer agrees — the built-in helper answers instead', async () => {
+      env.GEMINI_API_KEY = 'g-key';
+      const fetch = vi.spyOn(globalThis, 'fetch');
+      const { token } = await otpLogin('9876500003');
+      for (const consent of [undefined, false]) {
+        const res = await ask('where is my technician?', token, consent).expect(200);
+        expect(res.body.data).toMatchObject({ ai: false });
+        expect(res.body.data.reply).toContain("You don't have any bookings yet");
+      }
+      expect(fetch).not.toHaveBeenCalled();
+    });
+  });
+
   describe('Gemini (free tier)', () => {
     it('answers with Gemini and looks up bookings through a function call', async () => {
       env.GEMINI_API_KEY = 'g-key';
@@ -65,7 +79,7 @@ describe('RapidFix Assistant', () => {
         .mockResolvedValueOnce(json({ candidates: [{ content: { role: 'model', parts: [{ functionCall: { name: 'my_bookings', args: {} } }] } }] }))
         .mockResolvedValueOnce(json({ candidates: [{ content: { role: 'model', parts: [{ text: 'thinking…', thought: true }, { text: 'You have no bookings yet.' }] } }] }));
 
-      const res = await ask('Where is my technician?', token).expect(200);
+      const res = await ask('Where is my technician?', token, true).expect(200);
       expect(res.body.data.reply).toBe('You have no bookings yet.');
 
       const [url, init] = fetch.mock.calls[0]!;
@@ -85,7 +99,7 @@ describe('RapidFix Assistant', () => {
     it('falls back to the built-in helper when the free quota is used up', async () => {
       env.GEMINI_API_KEY = 'g-key';
       vi.spyOn(globalThis, 'fetch').mockResolvedValue(json({ error: { code: 429, status: 'RESOURCE_EXHAUSTED' } }, 429));
-      const res = await ask('AC repair price').expect(200);
+      const res = await ask('AC repair price', undefined, true).expect(200);
       expect(res.body.data.reply).toContain('**AC Repair**');
     });
   });
@@ -94,7 +108,7 @@ describe('RapidFix Assistant', () => {
     it('is used when only an Anthropic key is set', async () => {
       env.ANTHROPIC_API_KEY = 'c-key';
       const fetch = vi.spyOn(globalThis, 'fetch').mockResolvedValue(json({ stop_reason: 'end_turn', content: [{ type: 'text', text: 'We fix ACs! [Book now](/book)' }] }));
-      const res = await ask('Do you repair ACs?').expect(200);
+      const res = await ask('Do you repair ACs?', undefined, true).expect(200);
       expect(res.body.data.reply).toBe('We fix ACs! [Book now](/book)');
       const [url, init] = fetch.mock.calls[0]!;
       expect(String(url)).toBe('https://api.anthropic.com/v1/messages');

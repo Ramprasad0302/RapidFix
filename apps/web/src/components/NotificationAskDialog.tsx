@@ -21,7 +21,7 @@ export function NotificationAskDialog({ open, onClose, technician = false }: { o
     onClose();
   };
   return (
-    <Dialog open={open} onClose={close} title="Turn on notifications">
+    <Dialog open={open} onClose={close} title="Notifications">
       <div className="flex flex-col items-center text-center">
         <span className="flex size-16 items-center justify-center rounded-full bg-fixora-blue-soft text-fixora-blue">
           <BellRing className="size-8" aria-hidden />
@@ -43,7 +43,7 @@ export function NotificationAskDialog({ open, onClose, technician = false }: { o
             close();
           }}
         >
-          Allow notifications
+          Continue
         </Button>
         <button onClick={close} className="mt-3 text-sm font-medium text-slate-500 hover:text-slate-700">
           Not now

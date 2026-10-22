@@ -346,19 +346,20 @@ async function builtinReply(messages: ChatMessage[], who: Asker, f: Facts): Prom
 // ─── Entry point ─────────────────────────────────────────────────────────
 
 /** One assistant reply to the conversation so far. Never fails: falls back to the built-in helper. */
-export async function chat(input: { messages: ChatMessage[]; userId?: string; role?: string }): Promise<{ reply: string }> {
+export async function chat(input: { messages: ChatMessage[]; userId?: string; role?: string; aiConsent?: boolean }): Promise<{ reply: string; ai: boolean }> {
   const who: Asker = { userId: input.userId, signedIn: !!input.userId && input.role === 'CUSTOMER' };
   const f = await facts();
   const provider = assistantProvider();
-  if (provider !== 'builtin') {
+  // App Store 5.1.2(i): nothing goes to a third-party AI unless the customer agreed in the app.
+  if (provider !== 'builtin' && input.aiConsent) {
     try {
-      return { reply: provider === 'gemini' ? await askGemini(input.messages, who, f) : await askClaude(input.messages, who, f) };
+      return { reply: provider === 'gemini' ? await askGemini(input.messages, who, f) : await askClaude(input.messages, who, f), ai: true };
     } catch (err) {
       // Quota used up, outage or slow network: answer with the built-in helper instead.
       logger.warn({ provider, err: (err as Error).message }, 'Assistant AI unavailable; using the built-in helper');
     }
   }
-  return { reply: await builtinReply(input.messages, who, f) };
+  return { reply: await builtinReply(input.messages, who, f), ai: false };
 }
 
 /** For tests: forget the cached business information. */

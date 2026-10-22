@@ -133,11 +133,11 @@ export function PermissionsSheet({ location }: { location: 'customer' | 'technic
   return (
     <>
       <LocationPicker open={manual} onClose={() => setManual(false)} />
-      <Dialog open={open} onClose={close} title="Allow location">
+      <Dialog open={open} onClose={close} title="Location">
         <p className="text-[15px] text-slate-600">
           {location === 'technician'
-            ? 'RapidFix needs these to send you nearby jobs and show customers when you are on the way.'
-            : 'Allow these so we can find professionals near you and keep you updated on every booking.'}
+            ? 'RapidFix uses your location to send you nearby jobs and show customers when you are on the way. Your phone will ask you next.'
+            : 'RapidFix uses your location to show professionals near you and fill in your address. Your phone will ask you next.'}
         </p>
         <div className="mt-4 flex flex-col gap-3">
           {location && (
@@ -213,7 +213,7 @@ function PermissionRow({
         <p className="text-[13px] leading-snug text-slate-600">{body}</p>
         {state === 'denied' && (
           <p className="mt-1 flex items-start gap-1 text-xs text-danger">
-            <ShieldAlert className="mt-0.5 size-3.5 shrink-0" aria-hidden /> Blocked — turn it on in your browser or phone settings for this site.
+            <ShieldAlert className="mt-0.5 size-3.5 shrink-0" aria-hidden /> Location is off. You can turn it on any time in Settings, or search your area below.
           </p>
         )}
       </div>
@@ -221,7 +221,7 @@ function PermissionRow({
         <CircleCheck className="size-6 shrink-0 text-success" aria-label="Allowed" />
       ) : state === 'prompt' ? (
         <Button size="sm" loading={busy} onClick={onAllow} leftIcon={allowIcon}>
-          Allow
+          Continue
         </Button>
       ) : null}
     </div>

@@ -1,8 +1,8 @@
 import { Fragment, useEffect, useLayoutEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { Link } from 'react-router';
 import { useMutation } from '@tanstack/react-query';
-import { RotateCcw, SendHorizontal, Sparkles } from 'lucide-react';
-import { cx } from '@fixora/ui';
+import { RotateCcw, SendHorizontal, ShieldCheck, Sparkles } from 'lucide-react';
+import { Button, cx } from '@fixora/ui';
 import { PageHeader } from '../../components/PageHeader';
 import { assistantApi, type AssistantMessage } from '../../lib/endpoints';
 import { haptic } from '../../lib/haptics';
@@ -10,6 +10,25 @@ import { useAuth } from '../../store/auth';
 import { MobileShell } from '../customer/CustomerTabsLayout';
 
 const STORE_KEY = 'rapidfix.assistant';
+/** 'yes' | 'no': the customer's answer to the AI data-sharing disclosure (asked before anything is sent). */
+const CONSENT_KEY = 'rapidfix.aiConsent';
+type Consent = 'yes' | 'no' | null;
+function readConsent(): Consent {
+  try {
+    const v = localStorage.getItem(CONSENT_KEY);
+    return v === 'yes' || v === 'no' ? v : null;
+  } catch {
+    return null;
+  }
+}
+function saveConsent(v: 'yes' | 'no' | null) {
+  try {
+    if (v) localStorage.setItem(CONSENT_KEY, v);
+    else localStorage.removeItem(CONSENT_KEY);
+  } catch {
+    /* storage unavailable: asked again next time */
+  }
+}
 const MAX_SENT = 20; // the server accepts 24; older turns are dropped from what's sent
 
 const SUGGESTIONS_GUEST = ['My AC is not cooling', 'What are your prices?', 'How does payment work?', 'Which areas do you serve?'];
@@ -33,6 +52,11 @@ export function AssistantPage() {
   const signedIn = useAuth((s) => s.user?.role === 'CUSTOMER');
   const firstName = useAuth((s) => s.user?.name?.split(' ')[0]);
   const [messages, setMessages] = useState<AssistantMessage[]>(load);
+  const [consent, setConsent] = useState<Consent>(readConsent);
+  const choose = (v: 'yes' | 'no' | null) => {
+    saveConsent(v);
+    setConsent(v);
+  };
   const [text, setText] = useState('');
   const end = useRef<HTMLDivElement>(null);
   const input = useRef<HTMLTextAreaElement>(null);
@@ -46,7 +70,7 @@ export function AssistantPage() {
   }, [messages]);
 
   const ask = useMutation({
-    mutationFn: (history: AssistantMessage[]) => assistantApi.chat(history.slice(-MAX_SENT)),
+    mutationFn: (history: AssistantMessage[]) => assistantApi.chat(history.slice(-MAX_SENT), consent === 'yes'),
     onSuccess: ({ reply }) => {
       haptic('light');
       setMessages((m) => [...m, { role: 'assistant', content: reply }]);
@@ -60,7 +84,7 @@ export function AssistantPage() {
 
   const send = (content: string) => {
     const body = content.trim().slice(0, 2000);
-    if (!body || ask.isPending) return;
+    if (!body || ask.isPending || consent === null) return;
     haptic('selection');
     const next = [...messages, { role: 'user' as const, content: body }];
     setMessages(next);
@@ -96,7 +120,8 @@ export function AssistantPage() {
           }
         />
 
-        <ol className="flex flex-1 flex-col gap-3 overflow-y-auto bg-slate-50/60 px-3 py-4" aria-live="polite">
+        {consent === null && <AiConsent signedIn={signedIn} onChoose={choose} />}
+        <ol className={cx('flex flex-1 flex-col gap-3 overflow-y-auto bg-slate-50/60 px-3 py-4', consent === null && 'hidden')} aria-live="polite">
           <Bubble role="assistant">
             <p>
               Hi{firstName ? ` ${firstName}` : ''}! 👋 I’m the RapidFix Assistant. Ask me about our services, prices, booking, payments or offers
@@ -145,7 +170,7 @@ export function AssistantPage() {
           <div ref={end} />
         </ol>
 
-        <form onSubmit={submit} className="flex items-end gap-2 border-t border-slate-100 bg-white px-3 pt-2.5 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+        <form onSubmit={submit} hidden={consent === null} className="flex items-end gap-2 border-t border-slate-100 bg-white px-3 pt-2.5 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
           <textarea
             ref={input}
             value={text}
@@ -171,9 +196,61 @@ export function AssistantPage() {
             <SendHorizontal className="size-5" />
           </button>
         </form>
-        <p className="bg-white pb-2 text-center text-[11px] text-slate-400">AI can make mistakes — confirm prices on the booking screen.</p>
+        {consent !== null && (
+          <p className="bg-white pb-2 text-center text-[11px] text-slate-400">
+            {consent === 'yes' ? 'Answers by Google Gemini AI — it can make mistakes; confirm prices on the booking screen.' : 'Basic answers (AI is off) — nothing is shared with an AI service.'}{' '}
+            <button type="button" onClick={() => choose(null)} className="font-semibold text-fixora-blue underline">
+              Change
+            </button>
+          </p>
+        )}
       </div>
     </MobileShell>
+  );
+}
+
+/**
+ * App Store 5.1.1(i) / 5.1.2(i): before anything reaches the AI service, say what is sent, to whom,
+ * and ask. Declining keeps the assistant working with built-in answers and shares nothing.
+ */
+function AiConsent({ signedIn, onChoose }: { signedIn: boolean; onChoose(v: 'yes' | 'no'): void }) {
+  return (
+    <section className="flex-1 overflow-y-auto bg-slate-50/60 px-4 py-5">
+      <div className="rounded-2xl bg-white p-5 shadow-card">
+        <span className="flex size-12 items-center justify-center rounded-full bg-fixora-blue-soft text-fixora-blue">
+          <ShieldCheck className="size-6" aria-hidden />
+        </span>
+        <h2 className="mt-3 text-lg font-bold text-slate-900">Share your questions with Google Gemini AI?</h2>
+        <p className="mt-2 text-[15px] text-slate-600">
+          The RapidFix Assistant uses <b>Google Gemini</b>, an AI service from Google, to write its answers. If you agree:
+        </p>
+        <ul className="mt-2 list-disc space-y-1.5 pl-5 text-[14px] text-slate-700">
+          <li>
+            <b>What is sent:</b> the messages you type in this chat
+            {signedIn ? ', and — only when you ask about your bookings — your recent bookings’ code, service, status, date, technician’s name and amount' : ''}.
+          </li>
+          <li>
+            <b>Who receives it:</b> Google (Gemini API), only to generate the reply.
+          </li>
+          <li>
+            <b>Never sent:</b> your phone number, address, location, photos or payment details.
+          </li>
+        </ul>
+        <p className="mt-3 text-[13px] text-slate-500">
+          You can change this any time from the chat. Details in our{' '}
+          <Link to="/privacy#assistant" className="font-semibold text-fixora-blue underline">
+            Privacy Policy
+          </Link>
+          .
+        </p>
+        <Button size="lg" fullWidth className="mt-4" onClick={() => onChoose('yes')}>
+          I agree — use AI answers
+        </Button>
+        <Button size="lg" variant="outline" fullWidth className="mt-2.5" onClick={() => onChoose('no')}>
+          No thanks — basic answers only
+        </Button>
+      </div>
+    </section>
   );
 }
 

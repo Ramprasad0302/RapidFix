@@ -118,15 +118,15 @@ function EnableNotificationsCard() {
     <section className="mb-4 flex items-start gap-3 rounded-2xl bg-fixora-blue-soft p-4">
       <Bell className="mt-0.5 size-6 shrink-0 text-fixora-blue" aria-hidden />
       <div className="min-w-0 flex-1">
-        <p className="font-semibold text-slate-900">Turn on notifications</p>
+        <p className="font-semibold text-slate-900">Notifications</p>
         <p className="text-sm text-slate-600">
           {perm === 'denied'
-            ? 'Notifications are blocked. Allow them for this site in your browser or phone settings, then reopen RapidFix.'
+            ? 'Notifications are off. You can turn them on any time in your phone settings.'
             : 'Get booking updates, job requests and messages instantly — even when the app is in the background.'}
         </p>
         {perm === 'default' && (
           <Button size="sm" className="mt-2.5" onClick={() => void requestNotificationPermission().then(setPerm)}>
-            Allow notifications
+            Continue
           </Button>
         )}
       </div>
