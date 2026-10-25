@@ -281,6 +281,36 @@ app.get('/.well-known/assetlinks.json', (_req, res) => {
     },
   ]);
 });
+// sitemap.xml for search engines, built from the live catalogue so new categories and services appear
+// on their own. Rebuilt at most every 6 hours; if the API is down, the last good copy is served.
+const SITE = 'https://rapidfix.in';
+const PAGES = ['/', '/book', '/offers', '/help', '/about', '/partner', '/privacy', '/terms'];
+let sitemap = { xml: '', at: 0 };
+async function buildSitemap() {
+  const get = async (p) => {
+    const r = await fetch('${apiUrl}' + p, { signal: AbortSignal.timeout(8000) });
+    if (!r.ok) throw new Error('sitemap: ' + p + ' → ' + r.status);
+    return (await r.json()).data;
+  };
+  const cats = await get('/services/categories');
+  const lists = await Promise.all(cats.map((c) => get('/services?limit=50&category=' + encodeURIComponent(c.slug))));
+  const services = [...new Set(lists.flat().map((s) => s.slug))];
+  const urls = [...PAGES, ...cats.map((c) => '/book/c/' + c.slug), ...services.map((s) => '/book/s/' + s)];
+  return '<?xml version="1.0" encoding="UTF-8"?>\\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\\n' +
+    urls.map((u) => '  <url><loc>' + SITE + encodeURI(u) + '</loc></url>').join('\\n') + '\\n</urlset>\\n';
+}
+app.get('/sitemap.xml', async (_req, res) => {
+  if (!sitemap.xml || Date.now() - sitemap.at > 6 * 3600e3) {
+    try {
+      sitemap = { xml: await buildSitemap(), at: Date.now() };
+    } catch (err) {
+      console.error(String(err));
+      if (!sitemap.xml) sitemap.xml = '<?xml version="1.0" encoding="UTF-8"?>\\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\\n' + PAGES.map((u) => '  <url><loc>' + SITE + u + '</loc></url>').join('\\n') + '\\n</urlset>\\n';
+    }
+  }
+  res.set('Cache-Control', 'public, max-age=3600');
+  res.type('application/xml').send(sitemap.xml);
+});
 // Hashed build files never change; the app shell, settings and service worker are always revalidated.
 app.use('/assets', express.static(path.join(dir, 'assets'), { immutable: true, maxAge: '365d', index: false }));
 app.use(

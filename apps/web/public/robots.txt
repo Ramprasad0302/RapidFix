@@ -1,0 +1,19 @@
+User-agent: *
+Allow: /
+# Signed-in areas and booking steps have nothing for search results.
+Disallow: /admin
+Disallow: /technician
+Disallow: /customer
+Disallow: /account
+Disallow: /bookings
+Disallow: /notifications
+Disallow: /welcome
+Disallow: /location
+Disallow: /delete-account
+Disallow: /book/details
+Disallow: /book/address
+Disallow: /book/schedule
+Disallow: /book/review
+Disallow: /book/confirmed
+
+Sitemap: https://rapidfix.in/sitemap.xml
