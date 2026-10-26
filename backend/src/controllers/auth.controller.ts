@@ -45,7 +45,7 @@ export const firebaseLogin: RequestHandler = async (req, res) => {
 
 export const reportOtpError: RequestHandler = (req, res) => {
   const { stage, code, message } = req.body as { stage: string; code: string; message: string };
-  logger.warn({ stage, code, message, ua: req.get('user-agent')?.slice(0, 200) }, `phone sign-in failed on device: ${stage} ${code}`);
+  logger.warn({ stage, code, detail: message, ua: req.get('user-agent')?.slice(0, 200) }, `phone sign-in failed on device: ${stage} ${code}`);
   ok(res, { ok: true });
 };
 
