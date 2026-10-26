@@ -53,6 +53,9 @@ export function createApp() {
     pinoHttp({
       logger,
       autoLogging: { ignore: (req) => req.url?.endsWith('/health') ?? false },
+      // Successful requests are debug-level (not written in production, where they filled the host's
+      // log quota); client errors stay visible, server errors are errors.
+      customLogLevel: (_req, res, err) => (err || res.statusCode >= 500 ? 'error' : res.statusCode >= 400 ? 'info' : 'debug'),
       // Method, path and status only — never headers, cookies or bodies.
       serializers: {
         req: (req: { method: string; url: string }) => ({ method: req.method, url: req.url }),
