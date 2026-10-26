@@ -7,9 +7,7 @@ import {
   useLocation,
   useNavigate,
 } from "react-router";
-import { useQuery } from "@tanstack/react-query";
 import {
-  Bell,
   ChevronDown,
   ChevronsLeft,
   ChevronsRight,
@@ -24,8 +22,8 @@ import { hasPermission, Permission, type Role } from "@fixora/shared-types";
 import { cx, Logo } from "@fixora/ui";
 import { Avatar } from "../../components/Avatar";
 import { PermissionsSheet } from "../../components/PermissionsSheet";
-import { notificationApi } from "../../lib/endpoints";
 import { signOut, useAuth } from "../../store/auth";
+import { AdminBell } from "./components/AdminBell";
 import { ADMIN_NAV, ALL_NAV, MAIN_NAV, type AdminNavItem } from "./nav";
 
 export const ROLE_LABEL: Record<Role, string> = {
@@ -242,12 +240,6 @@ function TopBar({ onMenu }: { onMenu(): void }) {
   const [menu, setMenu] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
   const canSearch = !!user && hasPermission(user.role, Permission.USERS_MANAGE);
-  const unread =
-    useQuery({
-      queryKey: ["notifications", "unread"],
-      queryFn: notificationApi.unreadCount,
-      refetchInterval: 60_000,
-    }).data?.count ?? 0;
 
   useEffect(() => {
     const close = (e: MouseEvent) => {
@@ -291,17 +283,7 @@ function TopBar({ onMenu }: { onMenu(): void }) {
         </p>
       )}
       <div className="ml-auto flex shrink-0 items-center gap-1 sm:gap-4">
-        <span
-          className="relative hidden size-10 items-center justify-center rounded-full text-slate-700 sm:flex"
-          aria-label={`${unread} unread notifications`}
-        >
-          <Bell className="size-5.5" />
-          {unread > 0 && (
-            <span className="absolute top-1 right-1 flex min-w-4.5 items-center justify-center rounded-full bg-danger px-1 text-[10px] leading-4.5 font-bold text-white">
-              {unread}
-            </span>
-          )}
-        </span>
+        <AdminBell role={user?.role} />
         <div ref={menuRef} className="relative">
           <button
             onClick={() => setMenu((v) => !v)}
