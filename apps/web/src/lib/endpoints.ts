@@ -89,6 +89,9 @@ export const authApi = {
   verifyOtp: (phone: string, otp: string) =>
     unwrap<AuthSession>(api.post('/auth/verify-otp', { phone, otp }, { skipAuthRefresh: true })),
   firebaseLogin: (idToken: string) => unwrap<AuthSession>(api.post('/auth/firebase', { idToken }, { skipAuthRefresh: true })),
+  /** Tells the server about a sign-in error the app couldn't explain (shows up in the API logs). */
+  reportOtpError: (body: { stage: 'send' | 'verify'; code: string; message: string }) =>
+    unwrap<{ ok: true }>(api.post('/auth/otp-error', body, { skipAuthRefresh: true })),
   passwordLogin: (email: string, password: string) =>
     unwrap<AuthSession>(api.post('/auth/login', { email, password }, { skipAuthRefresh: true })),
 };

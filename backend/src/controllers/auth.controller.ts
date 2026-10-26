@@ -1,5 +1,6 @@
 import type { CookieOptions, Request, RequestHandler, Response } from 'express';
 import { env, isProd } from '../config/env';
+import { logger } from '../config/logger';
 import { authOf } from '../middleware/auth';
 import * as authService from '../services/auth.service';
 import * as accountService from '../services/account.service';
@@ -40,6 +41,12 @@ export const firebaseLogin: RequestHandler = async (req, res) => {
   const { session, refreshToken } = await authService.firebaseLogin(req.body.idToken, meta(req));
   setRefreshCookie(res, refreshToken);
   ok(res, session);
+};
+
+export const reportOtpError: RequestHandler = (req, res) => {
+  const { stage, code, message } = req.body as { stage: string; code: string; message: string };
+  logger.warn({ stage, code, message, ua: req.get('user-agent')?.slice(0, 200) }, `phone sign-in failed on device: ${stage} ${code}`);
+  ok(res, { ok: true });
 };
 
 export const passwordLogin: RequestHandler = async (req, res) => {

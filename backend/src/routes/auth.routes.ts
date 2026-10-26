@@ -12,6 +12,13 @@ export const authRouter = Router();
 authRouter.post('/send-otp', otpSendLimiter, validate(sendOtpSchema), auth.sendOtp);
 authRouter.post('/verify-otp', otpVerifyLimiter, validate(verifyOtpSchema), auth.verifyOtp);
 authRouter.post('/firebase', otpVerifyLimiter, validate(z.object({ idToken: z.string().min(100).max(4096) })), auth.firebaseLogin);
+// Phone sign-in errors the app couldn't explain (e.g. a Firebase code it doesn't know) — logged so they can be fixed.
+authRouter.post(
+  '/otp-error',
+  otpSendLimiter,
+  validate(z.object({ stage: z.enum(['send', 'verify']), code: z.string().trim().max(80), message: z.string().trim().max(200).default('') })),
+  auth.reportOtpError,
+);
 authRouter.post('/login', adminLoginLimiter, validate(adminLoginSchema), auth.passwordLogin);
 
 authRouter.post('/refresh', refreshLimiter, auth.refresh);

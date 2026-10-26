@@ -180,3 +180,13 @@ describe('authorization', () => {
     }
   });
 });
+
+describe('device sign-in error reports', () => {
+  it('accepts a short report and rejects junk', async () => {
+    const okRes = await request().post(`${API}/auth/otp-error`).send({ stage: 'send', code: 'auth/internal-error', message: 'boom' });
+    expect(okRes.status).toBe(200);
+    expect(okRes.body.data).toEqual({ ok: true });
+    const bad = await request().post(`${API}/auth/otp-error`).send({ stage: 'other', code: 'x'.repeat(200) });
+    expect(bad.status).toBe(400);
+  });
+});
