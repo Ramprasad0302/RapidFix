@@ -13,10 +13,12 @@ interface Props {
    */
   variant?: 'sheet' | 'center' | 'wide' | 'drawer';
   footer?: ReactNode;
+  /** false: no close button, Esc or backdrop — the only way on is the dialog's own action (App Store 5.1.1(iv)). */
+  dismissible?: boolean;
 }
 
 /** Accessible modal built on <dialog>: focus trap, Esc to close, backdrop click to close. */
-export function Dialog({ open, onClose, title, children, variant = 'sheet', footer }: Props) {
+export function Dialog({ open, onClose, title, children, variant = 'sheet', footer, dismissible = true }: Props) {
   const ref = useRef<HTMLDialogElement>(null);
   const titleId = useId();
 
@@ -33,10 +35,14 @@ export function Dialog({ open, onClose, title, children, variant = 'sheet', foot
       aria-labelledby={titleId}
       onCancel={(e) => {
         e.preventDefault();
-        onClose();
+        if (dismissible) onClose();
       }}
       onClick={(e) => {
-        if (e.target === ref.current) onClose();
+        if (dismissible && e.target === ref.current) onClose();
+      }}
+      // Browsers force-close a modal on a repeated Esc / Back; a non-dismissible one comes straight back.
+      onClose={() => {
+        if (!dismissible && open && ref.current && !ref.current.open) ref.current.showModal();
       }}
       className={cx(
         'm-0 w-full overflow-hidden bg-white p-0 text-slate-900 backdrop:bg-slate-900/45',
@@ -52,9 +58,11 @@ export function Dialog({ open, onClose, title, children, variant = 'sheet', foot
             <h2 id={titleId} className="text-lg font-bold">
               {title}
             </h2>
-            <button onClick={onClose} aria-label="Close" className="flex size-9 items-center justify-center rounded-full text-slate-500 hover:bg-slate-100">
-              <X className="size-5" />
-            </button>
+            {dismissible && (
+              <button onClick={onClose} aria-label="Close" className="flex size-9 items-center justify-center rounded-full text-slate-500 hover:bg-slate-100">
+                <X className="size-5" />
+              </button>
+            )}
           </div>
           <div className="min-h-0 flex-1 overflow-y-auto px-5 pb-5">{children}</div>
           {footer && <div className="border-t border-slate-100 px-5 py-4 pb-[max(1rem,env(safe-area-inset-bottom))]">{footer}</div>}

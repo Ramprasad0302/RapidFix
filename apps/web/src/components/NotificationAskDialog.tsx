@@ -12,7 +12,7 @@ export function shouldAskNotifications() {
 
 /**
  * The notifications question on its own (separate from location). Our
- * explanation first; the browser / Android prompt opens on "Allow".
+ * explanation first; "Continue" always opens the system prompt (App Store 5.1.1(iv): no Not now).
  */
 export function NotificationAskDialog({ open, onClose, technician = false }: { open: boolean; onClose(): void; technician?: boolean }) {
   const [busy, setBusy] = useState(false);
@@ -21,7 +21,7 @@ export function NotificationAskDialog({ open, onClose, technician = false }: { o
     onClose();
   };
   return (
-    <Dialog open={open} onClose={close} title="Notifications">
+    <Dialog open={open} onClose={close} title="Notifications" dismissible={false}>
       <div className="flex flex-col items-center text-center">
         <span className="flex size-16 items-center justify-center rounded-full bg-fixora-blue-soft text-fixora-blue">
           <BellRing className="size-8" aria-hidden />
@@ -45,9 +45,6 @@ export function NotificationAskDialog({ open, onClose, technician = false }: { o
         >
           Continue
         </Button>
-        <button onClick={close} className="mt-3 text-sm font-medium text-slate-500 hover:text-slate-700">
-          Not now
-        </button>
       </div>
     </Dialog>
   );

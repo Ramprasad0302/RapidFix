@@ -26,6 +26,11 @@ export async function isReviewDemoCustomer(customerId: string) {
   return isReviewDemoPhone(c?.user.phone);
 }
 
+/** The review demo technician never pays a security deposit (App Review must be able to go online). */
+export async function isReviewDemoTechnician(technicianId: string) {
+  return !!(await prisma.technician.findFirst({ where: { id: technicianId, user: { phone: DEMO_TECH_PHONE } }, select: { id: true } }));
+}
+
 async function demoTechnician() {
   const existing = await prisma.technician.findFirst({ where: { user: { phone: DEMO_TECH_PHONE } }, select: { id: true, userId: true } });
   if (existing) return existing;

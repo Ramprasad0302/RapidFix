@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useLocation } from 'react-router';
 import { BellRing, X } from 'lucide-react';
-import { isNativeApp, onNativeEvent, openNativeNotificationSettings } from '../lib/nativeApp';
+import { isNativeApp, nativePlatform, onNativeEvent, openNativeNotificationSettings } from '../lib/nativeApp';
 import { notificationPermission, notificationsSupported, requestNotificationPermission } from '../lib/notifications';
 import { useAuth } from '../store/auth';
 import { sessionFlag } from './PermissionsSheet';
@@ -25,6 +25,9 @@ export function NotificationNudge({ area }: { area: 'customer' | 'technician' })
   useEffect(() => onNativeEvent((e) => e.event === 'state' && setPerm(notificationPermission())), []);
 
   if (!authed || hidden || (perm !== 'default' && perm !== 'denied') || !notificationsSupported() || SKIP.some((p) => pathname.startsWith(p))) return null;
+  // iPhone app: no dismissible "turn on" nudge before the system prompt (App Store 5.1.1(iv)) — the
+  // Notifications dialog asks once; only the "blocked → open Settings" bar is shown here.
+  if (perm === 'default' && nativePlatform() === 'ios') return null;
   const blocked = perm === 'denied';
   const inAndroidApp = isNativeApp();
 

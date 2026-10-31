@@ -133,7 +133,9 @@ export function PermissionsSheet({ location }: { location: 'customer' | 'technic
   return (
     <>
       <LocationPicker open={manual} onClose={() => setManual(false)} />
-      <Dialog open={open} onClose={close} title="Location">
+      {/* Before the system prompt there is only "Continue" (App Store 5.1.1(iv)): no Not now, no closing.
+          Once the phone has answered (blocked / unsupported), customers can close it or search by hand. */}
+      <Dialog open={open} onClose={close} title="Location" dismissible={geo !== 'prompt' || !!error}>
         <p className="text-[15px] text-slate-600">
           {location === 'technician'
             ? 'RapidFix uses your location to send you nearby jobs and show customers when you are on the way. Your phone will ask you next.'
@@ -157,7 +159,7 @@ export function PermissionsSheet({ location }: { location: 'customer' | 'technic
           )}
         </div>
         {error && <p className="mt-3 text-sm text-danger">{error}</p>}
-        {location === 'customer' && !selected && geo !== 'granted' && (
+        {location === 'customer' && !selected && geo !== 'granted' && geo !== 'prompt' && (
           <Button
             variant="outline"
             size="lg"
@@ -172,9 +174,11 @@ export function PermissionsSheet({ location }: { location: 'customer' | 'technic
             Search your area manually
           </Button>
         )}
-        <Button variant="ghost" size="lg" fullWidth className="mt-3" onClick={close}>
-          Not now
-        </Button>
+        {(geo !== 'prompt' || error) && (
+          <Button variant="ghost" size="lg" fullWidth className="mt-3" onClick={close}>
+            Close
+          </Button>
+        )}
       </Dialog>
       <NotificationAskDialog
         open={notifOpen}

@@ -7,6 +7,7 @@ import { AppError } from '../utils/AppError';
 import { hmacSha256, safeEqual } from '../utils/crypto';
 import { recordAudit } from './audit.service';
 import { razorpay, razorpayConfigured } from './payment.service';
+import { isReviewDemoTechnician } from './reviewDemo';
 import { clearSettingsCache, getSetting } from './settings.service';
 
 /**
@@ -63,13 +64,15 @@ export async function setDepositConfig(actor: { userId: string; role: string }, 
 }
 
 /** Paise a technician still has to pay before they may work (0 when the deposit is off or fully paid). */
-export async function depositDue(technician: { depositBalance: number }, cfg?: DepositConfig) {
+export async function depositDue(technician: { id?: string; depositBalance: number }, cfg?: DepositConfig) {
   const c = cfg ?? (await depositConfig());
-  return c.enabled ? Math.max(0, c.amountRupees * 100 - technician.depositBalance) : 0;
+  if (!c.enabled) return 0;
+  if (technician.id && (await isReviewDemoTechnician(technician.id))) return 0;
+  return Math.max(0, c.amountRupees * 100 - technician.depositBalance);
 }
 
 /** Gate for going online / getting offers. */
-export async function assertDepositPaid(technician: { depositBalance: number }) {
+export async function assertDepositPaid(technician: { id?: string; depositBalance: number }) {
   const due = await depositDue(technician);
   if (due > 0) throw AppError.forbidden(`Pay your ${formatINR(due)} security deposit to go online and get jobs.`, 'DEPOSIT_REQUIRED');
 }
@@ -86,7 +89,7 @@ const toTxn = (t: { id: string; type: string; amount: number; balanceAfter: numb
 export async function depositStatus(technicianId: string): Promise<DepositStatusDto> {
   const [cfg, tech, txns] = await Promise.all([
     depositConfig(),
-    prisma.technician.findUniqueOrThrow({ where: { id: technicianId }, select: { depositBalance: true } }),
+    prisma.technician.findUniqueOrThrow({ where: { id: technicianId }, select: { id: true, depositBalance: true } }),
     prisma.depositTransaction.findMany({ where: { technicianId }, orderBy: { createdAt: 'desc' }, take: 50 }),
   ]);
   return {
