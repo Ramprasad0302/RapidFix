@@ -37,7 +37,7 @@ export async function ensureVisitServices(): Promise<number> {
           tagline: 'Inspection & diagnosis at home — exact quote before any work',
           description: `Not sure what's wrong? A verified ${title.toLowerCase()} visits your home, inspects the problem and tells you exactly what needs to be done and what it will cost. Nothing is repaired or charged extra without your approval in the app.`,
           basePrice: price,
-          visitCharge: 10_000, // ₹100 visit charge, like every other service
+          visitCharge: 0, // the visit itself is the service — no extra visit charge
           durationMinMinutes: 30,
           durationMaxMinutes: 45,
           inclusions: ['Technician visit to your home', 'Inspection and diagnosis of the problem', 'Exact repair quote before any work starts'],
