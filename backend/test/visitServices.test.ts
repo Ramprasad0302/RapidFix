@@ -15,7 +15,7 @@ describe('Technician Visit service in every category', () => {
     expect(await ensureVisitServices()).toBe(1);
 
     const visit = await prisma.service.findUniqueOrThrow({ where: { slug: 'ac-cooling-technician-visit' } });
-    expect(visit).toMatchObject({ name: 'AC Technician Visit', basePrice: 19_900, visitCharge: 0, categoryId: category.id, isActive: true });
+    expect(visit).toMatchObject({ name: 'AC Technician Visit', basePrice: 19_900, visitCharge: 10_000, categoryId: category.id, isActive: true });
 
     const list = await request().get(`${API}/services`).query({ category: 'ac-cooling' }).expect(200);
     expect(list.body.data[0].slug).toBe('ac-cooling-technician-visit');

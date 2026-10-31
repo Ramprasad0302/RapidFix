@@ -197,7 +197,7 @@ function ServiceForm({ service, categories, onClose }: { service: AdminServiceDt
     description: service?.description ?? '',
     imageUrl: service?.imageUrl ?? null,
     basePrice: service ? toRupees(service.basePrice) : '',
-    visitCharge: service ? toRupees(service.visitCharge) : '0',
+    visitCharge: service ? toRupees(service.visitCharge) : '100',
     durationMinMinutes: String(service?.durationMinMinutes ?? 30),
     durationMaxMinutes: String(service?.durationMaxMinutes ?? 60),
     inclusions: service?.inclusions.join('\n') ?? '',
