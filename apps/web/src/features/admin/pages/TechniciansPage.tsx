@@ -658,15 +658,17 @@ function DepositSwitch() {
 /** One technician's deposit: balance, history, and cash received / refunded at the office. */
 function DepositSection({ technicianId }: { technicianId: string }) {
   const qc = useQueryClient();
+  const isSuper = useAuth((s) => s.user?.role) === 'SUPER_ADMIN';
   const dep = useQuery({ queryKey: ['admin', 'technician', technicianId, 'deposit'], queryFn: () => adminModulesApi.technicianDeposit(technicianId) });
-  const [entry, setEntry] = useState<'PAYMENT' | 'REFUND' | null>(null);
+  const [entry, setEntry] = useState<'PAYMENT' | 'REFUND' | 'DEDUCTION' | null>(null);
   const [amount, setAmount] = useState('');
   const [note, setNote] = useState('');
   const save = useMutation({
     mutationFn: () => adminModulesApi.technicianDepositEntry(technicianId, { type: entry!, amount: Number(amount) * 100, note: note.trim() }),
     onSuccess: (d) => {
       qc.setQueryData(['admin', 'technician', technicianId, 'deposit'], d);
-      toast(entry === 'REFUND' ? 'Refund recorded' : 'Deposit recorded');
+      void qc.invalidateQueries({ queryKey: ['admin', 'technician', technicianId] });
+      toast(entry === 'REFUND' ? 'Refund recorded' : entry === 'DEDUCTION' ? 'Deducted — the technician is notified' : 'Deposit recorded');
       setEntry(null);
       setAmount('');
       setNote('');
@@ -674,7 +676,7 @@ function DepositSection({ technicianId }: { technicianId: string }) {
   });
   const d = dep.data;
   if (!d) return null;
-  const valid = /^\d+$/.test(amount) && Number(amount) >= 1 && note.trim().length >= 2;
+  const valid = /^\d+$/.test(amount) && Number(amount) >= 1 && note.trim().length >= 2 && (entry === 'PAYMENT' || Number(amount) * 100 <= d.balance);
   return (
     <Section title="Security deposit">
       <Facts
@@ -684,13 +686,18 @@ function DepositSection({ technicianId }: { technicianId: string }) {
           ['Still due', <span key="due" className={d.due > 0 ? 'font-semibold text-danger' : ''}>{formatINR(d.due)}</span>],
         ]}
       />
-      <div className="mt-3 flex gap-2">
+      <div className="mt-3 flex flex-wrap gap-2">
         <Button size="sm" variant="outline" onClick={() => { setEntry('PAYMENT'); setAmount(d.due > 0 ? String(d.due / 100) : ''); }}>
           Record cash received
         </Button>
         {d.balance > 0 && (
           <Button size="sm" variant="outline" onClick={() => { setEntry('REFUND'); setAmount(String(d.balance / 100)); }}>
             Refund deposit
+          </Button>
+        )}
+        {isSuper && d.balance > 0 && (
+          <Button size="sm" variant="outline" className="border-danger text-danger hover:bg-danger-soft" onClick={() => { setEntry('DEDUCTION'); setAmount(''); }}>
+            Deduct amount
           </Button>
         )}
       </div>
@@ -714,7 +721,7 @@ function DepositSection({ technicianId }: { technicianId: string }) {
         variant="center"
         open={entry !== null}
         onClose={() => setEntry(null)}
-        title={entry === 'REFUND' ? 'Refund security deposit' : 'Record deposit received'}
+        title={entry === 'REFUND' ? 'Refund security deposit' : entry === 'DEDUCTION' ? 'Deduct from security deposit' : 'Record deposit received'}
         footer={
           <div className="flex justify-end gap-3">
             <Button variant="outline" onClick={() => setEntry(null)}>
@@ -730,10 +737,17 @@ function DepositSection({ technicianId }: { technicianId: string }) {
           <Field label="Amount (₹)">
             <input inputMode="numeric" value={amount} onChange={(e) => setAmount(e.target.value.replace(/[^\d]/g, '').slice(0, 6))} className={inputCls} />
           </Field>
-          <Field label="Note" hint={entry === 'REFUND' ? 'e.g. Left RapidFix — returned by bank transfer' : 'e.g. Cash at Tanuku office, receipt 104'}>
+          <Field
+            label={entry === 'DEDUCTION' ? 'Reason (the technician sees this)' : 'Note'}
+            hint={entry === 'REFUND' ? 'e.g. Left RapidFix — returned by bank transfer' : entry === 'DEDUCTION' ? 'e.g. Warranty repair RF-1042 not attended' : 'e.g. Cash at Tanuku office, receipt 104'}
+          >
             <input value={note} maxLength={200} onChange={(e) => setNote(e.target.value)} className={inputCls} />
           </Field>
-          {entry === 'REFUND' && <p className="text-sm text-slate-600">The technician goes offline if their deposit falls below the required amount.</p>}
+          {entry !== 'PAYMENT' && (
+            <p className="text-sm text-slate-600">
+              Up to {formatINR(d.balance)} is held. The technician is notified, sees it in the app, and goes offline if their deposit falls below the required amount until they top it up.
+            </p>
+          )}
           {save.isError && <Alert>{save.error.message}</Alert>}
         </div>
       </Dialog>

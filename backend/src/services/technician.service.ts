@@ -133,6 +133,7 @@ export function toProfileSummary(t: Tech, due = 0): TechnicianProfileSummary {
     experienceYears: t.experienceYears,
     skills: t.skills.map((s) => ({ id: s.category.id, name: s.category.name, slug: s.category.slug, iconKey: s.category.iconKey })),
     depositDue: due,
+    depositBalance: t.depositBalance,
   };
 }
 

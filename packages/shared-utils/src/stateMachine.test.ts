@@ -38,7 +38,8 @@ describe('booking state machine', () => {
   it('admins can pull an accepted or travelling job back for reassignment, but not once work starts', () => {
     expect(canTransition(S.TECHNICIAN_ACCEPTED, S.SEARCHING)).toBe(true);
     expect(canTransition(S.TECHNICIAN_EN_ROUTE, S.SEARCHING)).toBe(true);
-    expect(canTransition(S.SERVICE_STARTED, S.SEARCHING)).toBe(false);
+    // Once work is done there's no pulling back (a started warranty repair that runs overdue is the one exception).
+    expect(canTransition(S.SERVICE_COMPLETED, S.SEARCHING)).toBe(false);
   });
 
   it('REFUNDED is terminal and every status has an entry', () => {

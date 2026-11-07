@@ -8,6 +8,7 @@ import {
   FileCheck2,
   Headset,
   ListChecks,
+  ShieldCheck,
   Music,
   Landmark,
   LogOut,
@@ -18,6 +19,7 @@ import {
   WalletCards,
   type LucideIcon,
 } from 'lucide-react';
+import { formatINR } from '@fixora/shared-utils';
 import { cx } from '@fixora/ui';
 import { Avatar } from '../../../components/Avatar';
 import { ErrorState, Skeleton } from '../../../components/States';
@@ -31,6 +33,9 @@ interface Item {
   icon: LucideIcon;
   label: string;
   to: string;
+  /** Shown on the right, e.g. the deposit held. */
+  value?: string;
+  alert?: boolean;
 }
 
 const ACCOUNT: Item[] = [
@@ -80,7 +85,19 @@ export function ProfilePage() {
 
         {earnings.isPending ? <Skeleton className="h-36" /> : earnings.data && <EarningsCard e={earnings.data} month={month} onMonth={setMonth} />}
 
-        <Menu items={ACCOUNT} />
+        <Menu
+          items={[
+            ACCOUNT[0]!,
+            {
+              icon: ShieldCheck,
+              label: 'Security Deposit',
+              to: '/technician/deposit',
+              value: p ? (p.depositDue > 0 ? `${formatINR(p.depositDue)} due` : formatINR(p.depositBalance)) : undefined,
+              alert: !!p && p.depositDue > 0,
+            },
+            ...ACCOUNT.slice(1),
+          ]}
+        />
 
         {p && (
           <section>
@@ -122,11 +139,12 @@ export function ProfilePage() {
 function Menu({ items }: { items: Item[] }) {
   return (
     <ul className="overflow-hidden rounded-2xl border border-slate-100 shadow-card">
-      {items.map(({ icon: Icon, label, to }) => {
+      {items.map(({ icon: Icon, label, to, value, alert }) => {
         const body = (
           <>
             <Icon className="size-5 text-fixora-blue" aria-hidden />
             <span className="flex-1 text-[15px] font-medium text-slate-900">{label}</span>
+            {value && <span className={cx('text-sm font-semibold', alert ? 'text-danger' : 'text-slate-600')}>{value}</span>}
             <ChevronRight className="size-5 text-slate-400" aria-hidden />
           </>
         );

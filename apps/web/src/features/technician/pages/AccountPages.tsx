@@ -515,7 +515,8 @@ export function DepositPage() {
   const navigate = useNavigate();
   // During sign-up: continue to documents after paying.
   const next = new URLSearchParams(window.location.search).get('next')?.startsWith('/technician/') ? new URLSearchParams(window.location.search).get('next')! : '/technician';
-  const status = useQuery({ queryKey: ['tech', 'deposit'], queryFn: technicianApi.deposit });
+  // Always fresh: head office may have received, returned or deducted money since the last visit.
+  const status = useQuery({ queryKey: ['tech', 'deposit'], queryFn: technicianApi.deposit, refetchOnMount: 'always' });
   const pay = useMutation({
     mutationFn: async () => {
       const order = await technicianApi.depositOrder();
@@ -536,6 +537,7 @@ export function DepositPage() {
     },
   });
   const s = status.data;
+  const deducted = s ? -s.transactions.filter((t) => t.type === 'DEDUCTION').reduce((sum, t) => sum + t.amount, 0) : 0;
   return (
     <MobileShell>
       <PageHeader title={next === '/technician' ? 'Security Deposit' : 'Step 2 · Security Deposit'} backTo="/technician" />
@@ -548,6 +550,7 @@ export function DepositPage() {
               <p className="text-sm opacity-90">Deposit held by RapidFix</p>
               <p className="mt-1 text-3xl font-bold">{formatINR(s.balance)}</p>
               {s.enabled && <p className="mt-1 text-sm opacity-90">Required: {formatINR(s.required)}</p>}
+              {deducted > 0 && <p className="mt-1 text-sm opacity-90">Deducted so far: {formatINR(deducted)}</p>}
             </section>
             <p className="flex items-start gap-2 rounded-xl bg-fixora-blue-soft px-3.5 py-3 text-sm text-slate-700">
               <ShieldCheck className="mt-0.5 size-4.5 shrink-0 text-fixora-blue" aria-hidden />

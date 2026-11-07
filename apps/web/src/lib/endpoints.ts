@@ -405,7 +405,7 @@ export const adminModulesApi = {
   depositConfig: () => unwrap<{ enabled: boolean; amountRupees: number }>(api.get('/admin/deposit')),
   setDepositConfig: (body: { enabled?: boolean; amountRupees?: number }) => unwrap<{ enabled: boolean; amountRupees: number }>(api.put('/admin/deposit', body)),
   technicianDeposit: (id: string) => unwrap<DepositStatusDto>(api.get(`/admin/technicians/${id}/deposit`)),
-  technicianDepositEntry: (id: string, body: { type: 'PAYMENT' | 'REFUND'; amount: number; note: string }) =>
+  technicianDepositEntry: (id: string, body: { type: 'PAYMENT' | 'REFUND' | 'DEDUCTION'; amount: number; note: string }) =>
     unwrap<DepositStatusDto>(api.post(`/admin/technicians/${id}/deposit`, body)),
   revealTechnicianAadhaar: (id: string) => unwrap<{ aadhaar: string | null; bankAccount: string | null }>(api.post(`/admin/technicians/${id}/aadhaar`)),
   setVerification: (id: string, status: TechnicianVerificationStatus, reason?: string) =>

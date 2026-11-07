@@ -195,25 +195,36 @@ export async function depositFromWebhook(pay: { id: string; order_id: string; am
 
 // ─── Head office ─────────────────────────────────────────────────────────
 
-/** Deposit received in cash / bank transfer, or returned to a technician who leaves. */
+/**
+ * Deposit received in cash / bank transfer, returned to a technician who leaves, or deducted
+ * by head office (e.g. a warranty repair settled outside the app). The technician sees every
+ * entry in the app and is notified.
+ */
 export async function adminDepositEntry(
   actor: { userId: string; role: string },
   technicianId: string,
-  input: { type: 'PAYMENT' | 'REFUND'; amount: number; note: string },
+  input: { type: 'PAYMENT' | 'REFUND' | 'DEDUCTION'; amount: number; note: string },
   ip?: string,
 ) {
-  const t = await prisma.technician.findUnique({ where: { id: technicianId }, select: { depositBalance: true } });
+  const t = await prisma.technician.findUnique({ where: { id: technicianId }, select: { id: true, userId: true, depositBalance: true } });
   if (!t) throw AppError.notFound('Technician not found', 'TECHNICIAN_NOT_FOUND');
-  if (input.type === 'REFUND' && input.amount > t.depositBalance) throw AppError.badRequest(`Only ${formatINR(t.depositBalance)} is held for this technician.`, 'REFUND_TOO_LARGE');
-  const signed = input.type === 'REFUND' ? -input.amount : input.amount;
-  await postDeposit(prisma, technicianId, {
-    type: input.type,
-    amount: signed,
-    description: input.type === 'REFUND' ? `Deposit returned: ${input.note}` : `Deposit received: ${input.note}`,
-    idempotencyKey: `deposit-admin:${technicianId}:${Date.now()}`,
-    createdById: actor.userId,
+  if (input.type === 'DEDUCTION' && actor.role !== 'SUPER_ADMIN') throw AppError.forbidden('Only the super admin can deduct from a security deposit.', 'FORBIDDEN');
+  if (input.type !== 'PAYMENT' && input.amount > t.depositBalance) throw AppError.badRequest(`Only ${formatINR(t.depositBalance)} is held for this technician.`, 'AMOUNT_TOO_LARGE');
+  const signed = input.type === 'PAYMENT' ? input.amount : -input.amount;
+  const description = { PAYMENT: `Deposit received: ${input.note}`, REFUND: `Deposit returned: ${input.note}`, DEDUCTION: `Deducted by RapidFix: ${input.note}` }[input.type];
+  await postDeposit(prisma, technicianId, { type: input.type, amount: signed, description, idempotencyKey: `deposit-admin:${technicianId}:${Date.now()}`, createdById: actor.userId });
+  const status = await depositStatus(technicianId);
+  // Below the required amount: offline until they top up (going online checks it again).
+  if (status.due > 0) await prisma.technician.update({ where: { id: technicianId }, data: { isOnline: false } });
+  await prisma.notification.create({
+    data: {
+      userId: t.userId,
+      type: input.type === 'DEDUCTION' ? 'DEPOSIT_DEDUCTED' : 'DEPOSIT_UPDATED',
+      title: { PAYMENT: 'Security deposit received', REFUND: 'Security deposit returned', DEDUCTION: 'Deducted from your security deposit' }[input.type],
+      body: `${formatINR(input.amount)} · ${input.note}. Deposit held now: ${formatINR(status.balance)}.${status.due > 0 ? ` Pay ${formatINR(status.due)} to go online again.` : ''}`,
+      data: { path: '/technician/deposit' },
+    },
   });
-  if (input.type === 'REFUND') await prisma.technician.update({ where: { id: technicianId }, data: { isOnline: false } });
   await recordAudit({ actorId: actor.userId, actorRole: actor.role as never, action: `DEPOSIT_${input.type}`, entity: 'Technician', entityId: technicianId, newValue: input, ip });
-  return depositStatus(technicianId);
+  return status;
 }

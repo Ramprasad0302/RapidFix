@@ -353,6 +353,8 @@ export interface TechnicianProfileSummary {
   skills: CategoryRef[];
   /** Security deposit still to pay before going online (paise; 0 = nothing due). */
   depositDue: number;
+  /** Security deposit RapidFix holds for this technician (paise). */
+  depositBalance: number;
 }
 
 export interface TechnicianDashboardDto {

@@ -160,14 +160,24 @@ function toTechRow(t: TechRow): AdminTechnicianRowDto {
   };
 }
 
+/**
+ * "Suspend" / "Block" in the admin drawer change the login account, while the
+ * verification status stays as it was, so the filter looks at both: a verified
+ * partner whose account is suspended is listed under Suspended, not Verified.
+ */
+function verificationFilter(v: TechnicianVerificationStatus): Prisma.TechnicianWhereInput {
+  if (v === 'SUSPENDED' || v === 'BLOCKED') return { OR: [{ verificationStatus: v }, { user: { status: v } }] };
+  return { verificationStatus: v, user: { status: 'ACTIVE' } };
+}
+
 export async function listTechnicians(q: { q?: string; verification?: TechnicianVerificationStatus; online?: boolean; categoryId?: string; page: number; pageSize: number }, scope: Scope = null): Promise<Paged<AdminTechnicianRowDto>> {
   const term = q.q?.trim();
   const where: Prisma.TechnicianWhereInput = {
     ...technicianScope(scope),
     user: { role: 'TECHNICIAN', ...(term && { OR: [{ name: { contains: term } }, { phone: { contains: term } }] }) },
-    ...(q.verification && { verificationStatus: q.verification }),
     ...(q.online !== undefined && { isOnline: q.online }),
     ...(q.categoryId && { skills: { some: { categoryId: q.categoryId } } }),
+    ...(q.verification && { AND: [verificationFilter(q.verification)] }),
   };
   const [rows, total] = await prisma.$transaction([
     prisma.technician.findMany({ where, include: techInclude, orderBy: [{ verificationStatus: 'asc' }, { createdAt: 'desc' }], skip: (q.page - 1) * q.pageSize, take: q.pageSize }),

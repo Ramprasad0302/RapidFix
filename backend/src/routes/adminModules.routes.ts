@@ -112,11 +112,11 @@ r.get('/technicians/:id/deposit', requirePermission(Permission.TECHNICIANS_MANAG
   await scoped.assertTechnician(sc(res), id(req));
   ok(res, await deposit.depositStatus(id(req)));
 });
-/** Deposit received in cash / bank transfer, or returned to a technician who is leaving. */
+/** Deposit received in cash / bank transfer, returned to a technician who is leaving, or deducted (super admin). */
 r.post(
   '/technicians/:id/deposit',
   requirePermission(Permission.TECHNICIANS_MANAGE),
-  validate(z.object({ type: z.enum(['PAYMENT', 'REFUND']), amount: z.number().int().min(100).max(10_000_000), note: z.string().trim().min(2).max(200) })),
+  validate(z.object({ type: z.enum(['PAYMENT', 'REFUND', 'DEDUCTION']), amount: z.number().int().min(100).max(10_000_000), note: z.string().trim().min(2).max(200) })),
   async (req, res) => {
     await scoped.assertTechnician(sc(res), id(req));
     ok(res, await deposit.adminDepositEntry(authOf(req), id(req), req.body, req.ip));
