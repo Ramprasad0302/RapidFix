@@ -17,6 +17,7 @@ import {
   MapPin,
   Settings,
   ShieldCheck,
+  Trash2,
   type LucideIcon,
 } from 'lucide-react';
 import { formatIndianPhone } from '@fixora/shared-utils';
@@ -152,6 +153,11 @@ function SignedIn() {
           { to: '/account/refer', icon: Gift, title: 'Refer & Earn', subtitle: 'Invite friends to RapidFix' },
           { to: '/help', icon: Headset, title: 'Help & Support', subtitle: 'Get help, FAQs and support' },
           { to: '/account/edit', icon: Settings, title: 'Settings', subtitle: 'Language, app preferences' },
+        ]}
+      />
+      <Menu
+        items={[
+          { to: '/delete-account', icon: Trash2, title: 'Delete Account', subtitle: 'Permanently delete your account and personal data', danger: true },
           {
             icon: LogOut,
             title: 'Logout',
@@ -164,9 +170,6 @@ function SignedIn() {
           },
         ]}
       />
-      <Link to="/delete-account" className="mt-4 block text-center text-sm font-medium text-slate-500 hover:text-danger">
-        Delete my account
-      </Link>
       <p className="py-4 text-center text-xs text-slate-400">RapidFix · by <a href="https://nirmaandigital.com" target="_blank" rel="noopener" className="font-medium text-fixora-blue hover:underline">Nirmaan Digital</a></p>
     </>
   );

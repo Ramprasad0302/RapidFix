@@ -15,6 +15,7 @@ import {
   MapPinned,
   Star,
   ToggleRight,
+  Trash2,
   UserRound,
   WalletCards,
   type LucideIcon,
@@ -128,8 +129,8 @@ export function ProfilePage() {
         >
           <LogOut className="size-5" /> <span className="flex-1">Logout</span> <ChevronRight className="size-5" />
         </button>
-        <Link to="/delete-account" className="mb-6 text-center text-sm font-medium text-slate-500 hover:text-danger">
-          Delete my account
+        <Link to="/delete-account" className="mb-6 flex items-center gap-3 rounded-2xl bg-danger-soft/70 px-4 py-3.5 text-left font-semibold text-danger">
+          <Trash2 className="size-5" aria-hidden /> <span className="flex-1">Delete Account</span> <ChevronRight className="size-5" />
         </Link>
       </main>
     </>

@@ -2,7 +2,8 @@ import { useEffect, useRef, useState } from 'react';
 import { useForm, useWatch } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Bell, BadgeCheck, Camera, Gift, Languages, MapPin } from 'lucide-react';
+import { Link } from 'react-router';
+import { Bell, BadgeCheck, Camera, ChevronRight, Gift, Languages, MapPin, Trash2 } from 'lucide-react';
 import { z } from 'zod';
 import { dateOfBirthSchema, formatIndianPhone } from '@fixora/shared-utils';
 import { Alert, Button, Spinner } from '@fixora/ui';
@@ -162,6 +163,9 @@ export function EditProfilePage() {
           <Button type="submit" size="lg" fullWidth loading={save.isPending && !uploading}>
             Save Changes
           </Button>
+          <Link to="/delete-account" className="flex items-center gap-3 rounded-2xl bg-danger-soft/60 px-4 py-3.5 font-semibold text-danger hover:bg-danger-soft">
+            <Trash2 className="size-5" aria-hidden /> <span className="flex-1">Delete Account</span> <ChevronRight className="size-5" aria-hidden />
+          </Link>
         </form>
       )}
     </MobileShell>
