@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<!-- Mac App Store apps run in the App Sandbox. -->
+	<key>com.apple.security.app-sandbox</key>
+	<true/>
+	<!-- rapidfix.in, the API and Firebase. -->
+	<key>com.apple.security.network.client</key>
+	<true/>
+	<!-- "Use current location" for the service address. -->
+	<key>com.apple.security.personal-information.location</key>
+	<true/>
+	<!-- Photo uploads (booking and completion photos) through the file picker. -->
+	<key>com.apple.security.files.user-selected.read-only</key>
+	<true/>
+	<key>com.apple.developer.aps-environment</key>
+	<string>development</string>
+</dict>
+</plist>

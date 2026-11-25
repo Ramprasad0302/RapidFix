@@ -2,6 +2,8 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
+	<key>CADisableMinimumFrameDurationOnPhone</key>
+	<true/>
 	<key>CFBundleDevelopmentRegion</key>
 	<string>en</string>
 	<key>CFBundleDisplayName</key>
@@ -20,10 +22,40 @@
 	<string>$(MARKETING_VERSION)</string>
 	<key>CFBundleVersion</key>
 	<string>$(CURRENT_PROJECT_VERSION)</string>
-	<key>LSRequiresIPhoneOS</key>
-	<true/>
 	<key>ITSAppUsesNonExemptEncryption</key>
 	<false/>
+	<key>LSApplicationCategoryType</key>
+	<string>public.app-category.lifestyle</string>
+	<key>LSApplicationQueriesSchemes</key>
+	<array>
+		<string>phonepe</string>
+		<string>tez</string>
+		<string>gpay</string>
+		<string>paytmmp</string>
+		<string>paytm</string>
+		<string>bhim</string>
+		<string>credpay</string>
+		<string>amazonpay</string>
+		<string>mobikwik</string>
+		<string>upi</string>
+		<string>whatsapp</string>
+		<string>comgooglemaps</string>
+	</array>
+	<key>LSRequiresIPhoneOS</key>
+	<true/>
+	<key>NSCameraUsageDescription</key>
+	<string>RapidFix uses the camera to take photos of the problem, your documents or the finished work.</string>
+	<key>NSLocationAlwaysAndWhenInUseUsageDescription</key>
+	<string>Technician partners: while you are online for jobs, RapidFix shares your location so the nearest job requests reach you and customers can see you on the way — even when the app is closed. Go offline in the app to stop.</string>
+	<key>NSLocationTemporaryUsageDescriptionDictionary</key>
+	<dict>
+		<key>PreciseAddress</key>
+		<string>RapidFix needs your precise location so the technician reaches your exact door.</string>
+	</dict>
+	<key>NSLocationWhenInUseUsageDescription</key>
+	<string>RapidFix uses your location to find your exact address and show technicians near you.</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>RapidFix lets you choose photos of the problem, your documents or the finished work.</string>
 	<key>UIApplicationSceneManifest</key>
 	<dict>
 		<key>UIApplicationSupportsMultipleScenes</key>
@@ -41,6 +73,11 @@
 			</array>
 		</dict>
 	</dict>
+	<key>UIBackgroundModes</key>
+	<array>
+		<string>location</string>
+		<string>remote-notification</string>
+	</array>
 	<key>UILaunchScreen</key>
 	<dict>
 		<key>UIColorName</key>
@@ -61,42 +98,7 @@
 		<string>UIInterfaceOrientationLandscapeLeft</string>
 		<string>UIInterfaceOrientationLandscapeRight</string>
 	</array>
-	<key>CADisableMinimumFrameDurationOnPhone</key>
-	<true/>
 	<key>UIUserInterfaceStyle</key>
 	<string>Light</string>
-	<key>UIBackgroundModes</key>
-	<array>
-		<string>location</string>
-		<string>remote-notification</string>
-	</array>
-	<key>NSLocationWhenInUseUsageDescription</key>
-	<string>RapidFix uses your location to find your exact address and show technicians near you.</string>
-	<key>NSLocationAlwaysAndWhenInUseUsageDescription</key>
-	<string>Technician partners: while you are online for jobs, RapidFix shares your location so the nearest job requests reach you and customers can see you on the way — even when the app is closed. Go offline in the app to stop.</string>
-	<key>NSLocationTemporaryUsageDescriptionDictionary</key>
-	<dict>
-		<key>PreciseAddress</key>
-		<string>RapidFix needs your precise location so the technician reaches your exact door.</string>
-	</dict>
-	<key>NSCameraUsageDescription</key>
-	<string>RapidFix uses the camera to take photos of the problem, your documents or the finished work.</string>
-	<key>NSPhotoLibraryUsageDescription</key>
-	<string>RapidFix lets you choose photos of the problem, your documents or the finished work.</string>
-	<key>LSApplicationQueriesSchemes</key>
-	<array>
-		<string>phonepe</string>
-		<string>tez</string>
-		<string>gpay</string>
-		<string>paytmmp</string>
-		<string>paytm</string>
-		<string>bhim</string>
-		<string>credpay</string>
-		<string>amazonpay</string>
-		<string>mobikwik</string>
-		<string>upi</string>
-		<string>whatsapp</string>
-		<string>comgooglemaps</string>
-	</array>
 </dict>
 </plist>

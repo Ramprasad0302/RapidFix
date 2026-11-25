@@ -2,13 +2,14 @@
 # Builds the RapidFix iPhone app.
 #   ./build.sh sim                      → build + install on the booted iPhone simulator
 #   ./build.sh release <build> <version> → App Store archive, e.g. ./build.sh release 1 1.0.0
+#   ./build.sh mac <build> <version>     → the Mac app (Mac Catalyst), uploaded to the same App Store record
 #                                          (needs Xcode signed in to the Apple Developer account,
 #                                           and RAPIDFIX_TEAM_ID=<10-character Team ID>)
 # Build numbers must always go up for the same version (App Store Connect rejects a repeat).
 set -euo pipefail
 cd "$(dirname "$0")"
 MODE=${1:-sim}
-OUT="$HOME/Desktop/RapidFix-iOS"
+OUT="$HOME/Projects/RapidFix/RapidFix-iOS"
 mkdir -p "$OUT"
 
 # 1. The whole website inside the app (same files as rapidfix-frontend.zip) + every service,
@@ -62,9 +63,11 @@ fi
 
 BUILD=${2:?build number}; VERSION=${3:?version}
 TEAM=${RAPIDFIX_TEAM_ID:?set RAPIDFIX_TEAM_ID to your Apple Developer Team ID}
-ARCHIVE="build/RapidFix-$VERSION-$BUILD.xcarchive"
+DEST='generic/platform=iOS'; SUFFIX=""
+[ "$MODE" = "mac" ] && { DEST='generic/platform=macOS,variant=Mac Catalyst'; SUFFIX="-mac"; }
+ARCHIVE="build/RapidFix$SUFFIX-$VERSION-$BUILD.xcarchive"
 xcodebuild -project RapidFix.xcodeproj -scheme RapidFix -configuration Release \
-  -destination 'generic/platform=iOS' -archivePath "$ARCHIVE" -derivedDataPath build \
+  -destination "$DEST" -archivePath "$ARCHIVE" -derivedDataPath build \
   -allowProvisioningUpdates DEVELOPMENT_TEAM="$TEAM" \
   MARKETING_VERSION="$VERSION" CURRENT_PROJECT_VERSION="$BUILD" -quiet archive
 cat > build/ExportOptions.plist <<EOF
@@ -80,6 +83,6 @@ EOF
 [ "${RAPIDFIX_ARCHIVE_ONLY:-}" = "1" ] && { echo "✔ $ARCHIVE"; exit 0; }
 # Uploads straight to App Store Connect (TestFlight → submit for review there).
 xcodebuild -exportArchive -archivePath "$ARCHIVE" -exportOptionsPlist build/ExportOptions.plist \
-  -exportPath "build/export-$BUILD" -allowProvisioningUpdates
+  -exportPath "build/export$SUFFIX-$BUILD" -allowProvisioningUpdates
 cp -R "$ARCHIVE" "$OUT/"
 echo "✔ Uploaded RapidFix $VERSION ($BUILD) to App Store Connect; archive in $OUT"

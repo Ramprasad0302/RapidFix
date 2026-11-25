@@ -37,6 +37,12 @@ targets:
         CODE_SIGN_STYLE: Automatic
         # iPhone + iPad (the iPad build is also offered on Apple-silicon Macs in the Mac App Store).
         TARGETED_DEVICE_FAMILY: "1,2"
+        # Mac app: the same app built with Mac Catalyst, sold under the same App Store record.
+        SUPPORTS_MACCATALYST: YES
+        SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD: NO
+        DERIVE_MACCATALYST_PRODUCT_BUNDLE_IDENTIFIER: NO
+        MACOSX_DEPLOYMENT_TARGET: "13.0"
+        "CODE_SIGN_ENTITLEMENTS[sdk=macosx*]": RapidFix/RapidFix-mac.entitlements
         SWIFT_VERSION: "5.0"
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         ENABLE_USER_SCRIPT_SANDBOXING: NO
