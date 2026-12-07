@@ -2,12 +2,12 @@
 # Builds the signed RapidFix Play Store bundle (native app).
 #   ./build.sh <versionCode> <versionName>     e.g. ./build.sh 7 1.1.0
 # Version codes must always go up (Play rejects a code it has seen before).
-# Signs with the upload key in ~/Desktop/RapidFix-Android (password from KEYSTORE-PASSWORD.txt)
+# Signs with the upload key in ~/Projects/RapidFix/RapidFix-Android (password from KEYSTORE-PASSWORD.txt)
 # and copies the .aab there as UPLOAD-THIS-RapidFix-<name>-code<code>.aab.
 set -euo pipefail
 cd "$(dirname "$0")"
 CODE=${1:?version code}; NAME=${2:?version name}
-KEYDIR="$HOME/Desktop/RapidFix-Android"
+KEYDIR="$HOME/Projects/RapidFix/RapidFix-Android"
 export JAVA_HOME=${JAVA_HOME:-/opt/homebrew/Cellar/openjdk@17/17.0.19/libexec/openjdk.jdk/Contents/Home}
 export ANDROID_HOME=${ANDROID_HOME:-$HOME/Library/Android/sdk}
 [ -f local.properties ] || echo "sdk.dir=$ANDROID_HOME" > local.properties

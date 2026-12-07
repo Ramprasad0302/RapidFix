@@ -7,12 +7,12 @@
 # 2. regenerates the Bubblewrap project (icons served from apps/web/public, because
 #    the host's firewall sometimes blocks Bubblewrap's downloads)
 # 3. re-applies RapidFix customisations (ringing job-request channel + alert tone)
-# 4. builds and signs with the upload key (password from ~/Desktop/RapidFix-Android/KEYSTORE-PASSWORD.txt)
+# 4. builds and signs with the upload key (password from ~/Projects/RapidFix/RapidFix-Android/KEYSTORE-PASSWORD.txt)
 set -euo pipefail
 cd "$(dirname "$0")"
 CODE=${1:?versionCode}
 NAME=${2:?versionName}
-KEYDIR="$HOME/Desktop/RapidFix-Android"
+KEYDIR="$HOME/Projects/RapidFix/RapidFix-Android"
 PW=$(sed -n 's/^Keystore password: //p' "$KEYDIR/KEYSTORE-PASSWORD.txt")
 PORT=4455
 

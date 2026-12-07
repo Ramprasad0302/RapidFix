@@ -497,6 +497,11 @@ const SETTING_LABEL: Record<string, { label: string; unit?: string }> = {
   'dispatch.maxAttempts': { label: 'Automatic offers per booking' },
   'dispatch.searchRadiusKm': { label: 'Search radius', unit: 'km' },
   'dispatch.weights': { label: 'Ranking weights' },
+  'dispatch.autoCancelMinutes': { label: 'Auto-cancel unassigned bookings', unit: 'minutes' },
+  'app.latestVersion.android': { label: 'Latest Android app version' },
+  'app.latestVersion.ios': { label: 'Latest iPhone app version' },
+  'app.minVersion.android': { label: 'Minimum Android app version (force update)' },
+  'app.minVersion.ios': { label: 'Minimum iPhone app version (force update)' },
   'support.phone': { label: 'Support phone' },
   'support.email': { label: 'Support email' },
   'stats.display': { label: 'Homepage numbers' },
@@ -509,6 +514,7 @@ export function SettingsPage() {
     { title: 'Dispatch', prefix: ['dispatch.'] },
     { title: 'Support contacts', prefix: ['support.'] },
     { title: 'Website', prefix: ['stats.'] },
+    { title: 'Mobile apps (update popup)', prefix: ['app.'] },
   ];
   return (
     <div className="mx-auto max-w-[900px]">

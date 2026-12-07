@@ -19,7 +19,7 @@
   "monochromeIconUrl": "https://rapidfix.in/icons/monochrome-512.png",
   "splashScreenFadeOutDuration": 300,
   "signingKey": {
-    "path": "/Users/ramsmac/Desktop/RapidFix-Android/rapidfix-upload.keystore",
+    "path": "/Users/ramsmac/Projects/RapidFix/RapidFix-Android/rapidfix-upload.keystore",
     "alias": "rapidfix"
   },
   "appVersionName": "1.0.5",
