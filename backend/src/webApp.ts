@@ -42,7 +42,7 @@ export function mountWebApp(app: Express) {
     express.static(WEB_DIST_DIR, {
       index: false,
       setHeaders: (res, file) => {
-        if (file.endsWith('sw.js') || file.endsWith('.webmanifest') || file.endsWith('.html')) res.setHeader('Cache-Control', 'no-cache');
+        if (file.endsWith('sw.js') || file.endsWith('version.json') || file.endsWith('.webmanifest') || file.endsWith('.html')) res.setHeader('Cache-Control', 'no-cache');
         else res.setHeader('Cache-Control', 'public, max-age=86400');
       },
     }),

@@ -3,6 +3,7 @@ import { assistantEnabled } from '../services/assistant.service';
 import { Router } from 'express';
 import { z } from 'zod';
 import { optionalAuthenticate } from '../middleware/auth';
+import { interestLimiter } from '../middleware/rateLimit';
 import { validate } from '../middleware/validate';
 import { prisma } from '../config/prisma';
 import * as catalog from '../services/catalog.service';
@@ -93,6 +94,7 @@ catalogRouter.get(
 /** "I'm interested" from someone outside the service area. */
 catalogRouter.post(
   '/service-area/interest',
+  interestLimiter,
   optionalAuthenticate(),
   validate(
     z.object({
@@ -113,8 +115,28 @@ catalogRouter.post(
 // Not cached: it tells the app which login method to use, which must switch immediately.
 catalogRouter.get('/app-config', async (_req, res) => {
   res.set('Cache-Control', 'no-cache');
-  const [supportPhone, supportEmail] = await Promise.all([getSetting('support.phone', '+91 94919 63366'), getSetting('support.email', 'support@rapidfix.in')]);
-  ok(res, { supportPhone, supportEmail, otpProvider: env.OTP_PROVIDER === 'firebase' ? 'firebase' : 'server', onlinePayments: razorpayConfigured(), bookingAdvance: await bookingAdvance(), assistant: assistantEnabled(), autoCancelMinutes: Number(await getSetting<number>('dispatch.autoCancelMinutes', 30)) });
+  const [supportPhone, supportEmail, latestAndroid, latestIos, minAndroid, minIos] = await Promise.all([
+    getSetting('support.phone', '+91 94919 63366'),
+    getSetting('support.email', 'support@rapidfix.in'),
+    getSetting('app.latestVersion.android', '1.5.15'),
+    getSetting('app.latestVersion.ios', '1.5.15'),
+    getSetting('app.minVersion.android', ''),
+    getSetting('app.minVersion.ios', ''),
+  ]);
+  ok(res, {
+    supportPhone,
+    supportEmail,
+    otpProvider: env.OTP_PROVIDER === 'firebase' ? 'firebase' : 'server',
+    onlinePayments: razorpayConfigured(),
+    bookingAdvance: await bookingAdvance(),
+    assistant: assistantEnabled(),
+    autoCancelMinutes: Number(await getSetting<number>('dispatch.autoCancelMinutes', 15)),
+    // Store versions for the in-app "Update RapidFix" prompt.
+    app: {
+      android: { latest: latestAndroid, min: minAndroid, store: 'https://play.google.com/store/apps/details?id=in.rapidfix.app' },
+      ios: { latest: latestIos, min: minIos, store: 'https://apps.apple.com/in/app/id6819501405' },
+    },
+  });
 });
 
 catalogRouter.get('/reviews/featured', cachePublic(300), async (_req, res) => {

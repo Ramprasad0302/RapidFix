@@ -3,7 +3,7 @@
   "private": true,
   "version": "0.1.0",
   "type": "module",
-  "description": "RapidFix — Get it fixed. On-demand local services marketplace by Nirmaan Digital.",
+  "description": "RapidFix \u2014 Get it fixed. On-demand local services marketplace by Nirmaan Digital.",
   "workspaces": [
     "packages/*",
     "backend",
@@ -47,6 +47,7 @@
     "mysql2": "^3.24.5",
     "deepmerge-ts": "^8.0.2",
     "@grpc/grpc-js": "^1.14.6",
-    "esbuild": "^0.28.2"
+    "esbuild": "^0.28.2",
+    "ws": "^8.23.1"
   }
 }

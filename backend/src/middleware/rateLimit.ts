@@ -35,3 +35,6 @@ export const refreshLimiter = rateLimit({ ...common, windowMs: 60_000, limit: 30
 
 /** Uploads per client: stops anyone filling the server's disk. */
 export const uploadLimiter = rateLimit({ ...common, windowMs: 10 * 60_000, limit: 60 });
+
+/** Public "notify me" form outside the service area: stop bots filling the table. */
+export const interestLimiter = rateLimit({ ...common, windowMs: 60 * 60_000, limit: 10 });

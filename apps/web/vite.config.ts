@@ -30,13 +30,15 @@ function offlineShell(): Plugin {
       walk(outDir);
       // Skipped: source maps, hidden files, the social-share image, store-size icons and
       // the admin-only charts bundle (fetched and cached on first use instead).
-      const skip = /\.(map|txt)$|\/\.|og-image|maskable-|apple-touch|icon-512|charts-/;
+      const skip = /\.(map|txt)$|\/\.|og-image|maskable-|apple-touch|icon-512|charts-|version\.json/;
       const precache = files.filter((f) => !skip.test(f) && !['/sw.js', '/index.html', '/offline.html'].includes(f)).sort();
       const swPath = join(outDir, 'sw.js');
       const sw = readFileSync(swPath, 'utf8')
         .replace("const BUILD = 'dev';", `const BUILD = '${Date.now().toString(36)}';`)
         .replace('const PRECACHE = [];', `const PRECACHE = ${JSON.stringify(precache)};`);
       writeFileSync(swPath, sw);
+      // Open pages poll this to offer "new version — refresh" after a deploy.
+      writeFileSync(join(outDir, 'version.json'), JSON.stringify({ build: Date.now().toString(36) }));
     },
   };
 }

@@ -238,8 +238,13 @@ const SETTINGS: Record<string, { description: string; schema: z.ZodType; default
   'dispatch.autoCancelMinutes': {
     description: 'Cancel and fully refund a booking that no technician accepts within this many minutes (0 = never)',
     schema: z.number().int().min(0).max(1440),
-    default: 30,
+    default: 15,
   },
+  // In-app "Update RapidFix" prompt: raise these when a new version is live in the store.
+  'app.latestVersion.android': { description: 'Latest Android app version live on Google Play (older apps are asked to update), e.g. 1.5.16', schema: z.string().trim().regex(/^\d+(\.\d+){0,3}$/), default: '1.5.15' },
+  'app.latestVersion.ios': { description: 'Latest iPhone app version live on the App Store (older apps are asked to update), e.g. 1.5.16', schema: z.string().trim().regex(/^\d+(\.\d+){0,3}$/), default: '1.5.15' },
+  'app.minVersion.android': { description: 'Oldest Android version allowed — older apps must update before continuing (empty = never force)', schema: z.string().trim().regex(/^(\d+(\.\d+){0,3})?$/), default: '' },
+  'app.minVersion.ios': { description: 'Oldest iPhone version allowed — older apps must update before continuing (empty = never force)', schema: z.string().trim().regex(/^(\d+(\.\d+){0,3})?$/), default: '' },
   'warranty.days': { description: 'Days after a completed job that the customer can ask for a free repair (0 = no warranty)', schema: z.number().int().min(0).max(90), default: 10 },
   'warranty.responseHours': {
     description: 'Hours the original technician has to finish a warranty repair before it goes to another technician (paid from their deposit)',

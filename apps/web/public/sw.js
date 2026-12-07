@@ -95,7 +95,7 @@ self.addEventListener('fetch', (event) => {
   if (url.origin === self.location.origin) {
     if (request.mode === 'navigate') return event.respondWith(navigate(request));
     if (url.pathname.startsWith('/assets/')) return event.respondWith(cacheFirst(request));
-    if (url.pathname === '/sw.js' || url.pathname.startsWith('/api/') || url.pathname.startsWith('/socket.io') || url.pathname.startsWith('/uploads/')) return;
+    if (url.pathname === '/sw.js' || url.pathname === '/version.json' || url.pathname.startsWith('/api/') || url.pathname.startsWith('/socket.io') || url.pathname.startsWith('/uploads/')) return;
     return event.respondWith(staleWhileRevalidate(request));
   }
   if (FONT_HOSTS.includes(url.hostname)) event.respondWith(staleWhileRevalidate(request));

@@ -10,6 +10,7 @@ import { enablePush, registerServiceWorker } from './lib/notifications';
 import { persistQueryCache, warmCatalog } from './lib/offlineCache';
 import { unlockAudio } from './lib/ringtone';
 import { authStore } from './store/auth';
+import { AppUpdates } from './components/AppUpdates';
 
 export const queryClient = createQueryClient();
 
@@ -52,6 +53,7 @@ export function App() {
       <RouterProvider router={router} />
       <ToastHost />
       <OfflineBanner />
+      <AppUpdates />
     </QueryClientProvider>
   );
 }

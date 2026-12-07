@@ -203,7 +203,7 @@ describe('pay online at booking', () => {
   });
 });
 
-describe('no technician within 30 minutes', () => {
+describe('no technician within 15 minutes', () => {
   /** Pretend the booking started looking for a technician `minutes` ago. */
   const searchingFor = (id: string, minutes: number) =>
     prisma.bookingStatusHistory.updateMany({ where: { bookingId: id, toStatus: 'SEARCHING' }, data: { createdAt: new Date(Date.now() - minutes * 60_000) } });
@@ -220,11 +220,13 @@ describe('no technician within 30 minutes', () => {
     expect(after).toMatchObject({ status: 'REFUNDED', technicianId: null });
     expect(after.payment).toMatchObject({ status: 'REFUNDED', refundedAmount: 39_900 });
     expect(after.assignments.every((a) => a.status !== 'OFFERED')).toBe(true);
-    expect(await prisma.notification.count({ where: { userId: customer.user.id, title: 'Sorry — no technician was free' } })).toBe(1);
+    const sorry = await prisma.notification.findFirstOrThrow({ where: { userId: customer.user.id, title: 'We are extremely sorry' } });
+    expect(sorry.body).toContain('We are extremely sorry for the inconvenience caused to you.');
+    expect(sorry.body).toContain('Your amount will be refunded to your bank account.');
     expect(await prisma.notification.count({ where: { userId: customer.user.id, title: 'Refund started' } })).toBe(1);
   });
 
-  it('leaves bookings under 30 minutes, accepted ones, and everything when switched off', async () => {
+  it('leaves bookings under 15 minutes, accepted ones, and everything when switched off', async () => {
     const recent = await book('CASH');
     await searchingFor(recent.id, 10);
     // (Same service again within 2 minutes would be treated as a double-tap of the same booking.)
@@ -242,6 +244,8 @@ describe('no technician within 30 minutes', () => {
     await prisma.setting.update({ where: { key: 'dispatch.autoCancelMinutes' }, data: { value: 30 } });
     clearSettingsCache();
     expect(await cancelUnassignedBookings()).toBe(1); // pay-after-service: cancelled, nothing to refund
+    const cashSorry = await prisma.notification.findFirstOrThrow({ where: { data: { path: '$.bookingId', equals: recent.id }, title: 'We are extremely sorry' } });
+    expect(cashSorry.body).not.toContain('refunded');
     expect((await prisma.booking.findUniqueOrThrow({ where: { id: recent.id } })).status).toBe('ADMIN_CANCELLED');
     expect((await prisma.booking.findUniqueOrThrow({ where: { id: accepted.id } })).status).toBe('TECHNICIAN_ACCEPTED');
   });

@@ -317,7 +317,7 @@ app.use(
   express.static(dir, {
     index: false,
     setHeaders: (res, file) => {
-      res.setHeader('Cache-Control', /(\\.html|sw\\.js|config\\.js|\\.webmanifest)$/.test(file) ? 'no-cache' : 'public, max-age=86400');
+      res.setHeader('Cache-Control', /(\\.html|sw\\.js|config\\.js|version\\.json|\\.webmanifest)$/.test(file) ? 'no-cache' : 'public, max-age=86400');
     },
   }),
 );

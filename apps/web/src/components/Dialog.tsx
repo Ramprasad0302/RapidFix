@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, type ReactNode } from 'react';
-import { X } from 'lucide-react';
+import { ChevronLeft, X } from 'lucide-react';
 import { cx } from '@fixora/ui';
 
 interface Props {
@@ -54,8 +54,15 @@ export function Dialog({ open, onClose, title, children, variant = 'sheet', foot
     >
       {open && (
         <div className={cx('flex flex-col', variant === 'drawer' ? 'h-dvh' : 'max-h-[88dvh]')}>
-          <div className="flex items-center justify-between px-5 pt-5 pb-3">
-            <h2 id={titleId} className="text-lg font-bold">
+          {/* A full-height drawer covers the whole phone screen: keep its header below the status bar / notch,
+              and give phones an obvious way back to the page (and its menu). */}
+          <div className={cx('flex items-center justify-between gap-2 px-5 pb-3', variant === 'drawer' ? 'pt-[max(1.25rem,calc(env(safe-area-inset-top)+0.5rem))]' : 'pt-5')}>
+            {variant === 'drawer' && dismissible && (
+              <button onClick={onClose} aria-label="Back" className="-ml-2 flex items-center gap-0.5 rounded-full py-1.5 pr-2 pl-1 text-[15px] font-medium text-fixora-blue hover:bg-slate-100 sm:hidden">
+                <ChevronLeft className="size-5" /> Back
+              </button>
+            )}
+            <h2 id={titleId} className="min-w-0 flex-1 truncate text-lg font-bold">
               {title}
             </h2>
             {dismissible && (
@@ -64,7 +71,7 @@ export function Dialog({ open, onClose, title, children, variant = 'sheet', foot
               </button>
             )}
           </div>
-          <div className="min-h-0 flex-1 overflow-y-auto px-5 pb-5">{children}</div>
+          <div className={cx('min-h-0 flex-1 overflow-y-auto px-5', variant === 'drawer' && !footer ? 'pb-[max(1.25rem,calc(env(safe-area-inset-bottom)+0.75rem))]' : 'pb-5')}>{children}</div>
           {footer && <div className="border-t border-slate-100 px-5 py-4 pb-[max(1rem,env(safe-area-inset-bottom))]">{footer}</div>}
         </div>
       )}
